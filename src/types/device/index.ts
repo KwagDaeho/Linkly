@@ -5,7 +5,7 @@ export type ButtonMeta = {
   hiddenFromMacos: boolean;
 };
 
-export type { InputEventLine } from "./inputEvent";
+export type { InputEventLine, InputEventLink } from "./inputEvent";
 
 
 export type KeyboardInfo = {

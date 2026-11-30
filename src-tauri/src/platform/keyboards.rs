@@ -42,6 +42,9 @@ mod stub {
     pub fn proxy_alias(_name: &str) -> Option<crate::domain::profile::Activator> {
         None
     }
+    pub fn proxy_origin(_name: &str) -> Option<(String, String)> {
+        None
+    }
     pub fn connected_keyboards() -> Vec<KeyboardInfo> {
         Vec::new()
     }
@@ -168,6 +171,19 @@ mod imp {
     /// Input a proxy key stands for (e.g. `F20` → mouse button 25), if any.
     pub fn proxy_alias(name: &str) -> Option<crate::domain::profile::Activator> {
         PLAN.lock().aliases.get(name).cloned()
+    }
+
+    /// Physical key and keyboard label a proxy key relays (e.g. `F20` → `P`, "키보드 L").
+    pub fn proxy_origin(name: &str) -> Option<(String, String)> {
+        let (device_key, key) = PLAN.lock().origins.get(name).cloned()?;
+        let label = connected_keyboards()
+            .into_iter()
+            .find(|k| k.device_key == device_key)
+            .map(|k| {
+                crate::platform::input_sources::label_for(k.vendor_id, k.product_id, &k.product_name)
+            })
+            .unwrap_or(device_key);
+        Some((key, label))
     }
 
     pub fn connected_keyboards() -> Vec<KeyboardInfo> {

@@ -1,10 +1,7 @@
 import { memo, useEffect, useRef, useState } from "react";
 
-import {
-  formatEventRowText,
-  formatEventTime,
-  type EventViewerChannel,
-} from "@/domain/input/eventViewer";
+import { formatEventTime, type EventViewerChannel } from "@/domain/input/eventViewer";
+import { formatViewerRow } from "@/i18n";
 import type { ViewerLine } from "@/hooks/useInputEventStream";
 import { useEventViewerWindow } from "@/hooks/useEventViewerWindow";
 import type { Lang } from "@/types";
@@ -17,7 +14,7 @@ import * as styles from "./EventViewerWindow.css";
 const EventRow = memo(({ line, lang }: { line: ViewerLine; lang: Lang }) => (
   <div className={styles.row}>
     <span className={styles.time}>{formatEventTime(line.tsMs)}</span>
-    <span className={styles.summary}>{formatEventRowText(line, lang)}</span>
+    <span className={styles.summary}>{formatViewerRow(line, lang)}</span>
     <span className={styles.device} title={line.device}>
       {line.device ?? ""}
     </span>

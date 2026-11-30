@@ -49,6 +49,8 @@ pub struct DeviceKeyPlan {
     /// the key into a mouse button. Capture and other triggers see that button, not the
     /// (reassignable) proxy key.
     pub aliases: HashMap<String, Activator>,
+    /// Proxy key name → (device key, physical key name) it relays (for display).
+    pub origins: HashMap<String, (String, String)>,
 }
 
 enum Route {
@@ -120,6 +122,8 @@ pub fn plan(profile: &Profile, resolve: &KeyResolver) -> DeviceKeyPlan {
                             );
                         }
                     }
+                    out.origins
+                        .insert((*proxy_name).into(), (device_key.clone(), name.clone()));
                     out.proxy_rows.push(ButtonMappingEntry {
                         id: format!("device-key:{device_key}:{}", entry.id),
                         activator: Some(Activator::Key {

@@ -1,4 +1,5 @@
 use crate::app::state::AppState;
+use crate::domain::engine::Engine;
 use crate::domain::ball_scroll;
 use crate::domain::button_mapping;
 use crate::domain::custom_mapping;
@@ -14,8 +15,13 @@ pub fn get_profile(state: State<'_, AppState>) -> Profile {
 
 #[tauri::command]
 pub fn save_profile(state: State<'_, AppState>, profile: Profile) -> Result<(), String> {
+    apply_profile(&state.engine, profile)
+}
+
+/// Persist and apply a profile to every runtime (UI save, tray pause toggle).
+pub fn apply_profile(engine: &Engine, profile: Profile) -> Result<(), String> {
     profile_store::save_profile(&profile)?;
-    state.engine.set_profile(profile.clone());
+    engine.set_profile(profile.clone());
     ball_scroll::sync_from_profile(&profile);
     crate::domain::gesture::sync_from_profile(&profile);
     custom_mapping::sync_from_profile(&profile, None);

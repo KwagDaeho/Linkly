@@ -173,6 +173,7 @@ pub(crate) fn emit_viewer_event(etype: u32, event: CGEventRef) {
         summary: summary.clone(),
         detail: summary,
         device: own.then(|| "Linkly".to_string()),
+        link: None,
         device_hint: if own {
             None
         } else {

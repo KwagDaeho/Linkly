@@ -3,6 +3,7 @@
  * Command strings / payloads match `src-tauri` + current App.tsx usage.
  */
 import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { wireProfileForBackend } from "@/domain/profile/wireProfile";
 import type { EventViewerChannel } from "@/domain/input/eventViewer";
 import type {
@@ -82,3 +83,6 @@ export const syncNativeAccent = async (rgb: number): Promise<void> => {
 export const setGestureRecording = async (active: boolean): Promise<void> => {
   await invoke("set_gesture_recording", { active });
 };
+/** Profile changed outside the UI (tray "Pause Linkly"). */
+export const onProfileUpdated = (handler: (profile: Profile) => void): Promise<UnlistenFn> =>
+  listen<Profile>("profile-updated", (event) => handler(event.payload));

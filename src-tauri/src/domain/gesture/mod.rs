@@ -266,6 +266,7 @@ fn fire_match(stroke: &[GesturePoint]) {
     let entry = &settings.entries[index];
     log::debug!("gesture: matched {} (score {score:.2})", entry.id);
     let pointer = POINTER.lock().clone();
+    crate::domain::link_event::announce_gesture(&entry.binding.click);
     crate::domain::engine::input::fire_one_shot_action(&entry.binding.click, &pointer);
 }
 

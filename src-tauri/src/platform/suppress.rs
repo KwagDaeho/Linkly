@@ -189,15 +189,16 @@ fn should_suppress(etype: u32, button_number: i64) -> bool {
 
 const FIELD_SCROLL_IS_CONTINUOUS: u32 = 88;
 
+/// The OS echo of a catalog wheel notch is a discrete, non-momentum event. Continuous
+/// events (Linkly's own ball scroll, trackpads) must pass even while armed — dropping
+/// them made ball scroll go dead for a moment after any wheel use.
 fn should_drop_scroll_echo(event: *mut std::ffi::c_void) -> bool {
     if !scroll_echo_armed() {
         return false;
     }
     let momentum = unsafe { CGEventGetIntegerValueField(event, FIELD_SCROLL_MOMENTUM_PHASE) };
-    if momentum != 0 {
-        return false;
-    }
-    true
+    let continuous = unsafe { CGEventGetIntegerValueField(event, FIELD_SCROLL_IS_CONTINUOUS) };
+    momentum == 0 && continuous == 0
 }
 
 /// catalog wheel is discrete HID. Trackpad is continuous / momentum — leave it.
@@ -269,6 +270,7 @@ unsafe extern "C" fn tap_callback(
         if should_drop_catalog_wheel_during_ball_scroll(event) {
             return std::ptr::null_mut();
         }
+
         if let Some((x, y)) = cursor_lock_point() {
             pin_mouse_event(event, x, y);
             return event;

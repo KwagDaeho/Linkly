@@ -32,6 +32,10 @@ const isKeyboardKind = (kind: string): boolean =>
 const isMouseButtonKind = (kind: string): boolean =>
   kind === "mouseDown" || kind === "mouseUp";
 
+/** Trackball (catalog HID) button edges: shown with keys and with mouse input. */
+const isDeviceButtonKind = (kind: string): boolean =>
+  kind === "deviceButtonDown" || kind === "deviceButtonUp";
+
 const isMouseSpatialKind = (kind: string): boolean =>
   kind === "scrollWheel" || kind === "mouseMoved";
 
@@ -44,6 +48,14 @@ export const eventViewerChannels = (
 
   if (isKeyboardKind(kind)) {
     channels.add("keyboard");
+  }
+  if (isDeviceButtonKind(kind)) {
+    channels.add("keyboard");
+    channels.add("mouse");
+  }
+  // Actions fired by a mouse / trackball trigger also belong in the mouse log.
+  if (kind === "linkRemap" && line.link?.trigger != null && line.link.trigger.type !== "key") {
+    channels.add("mouse");
   }
   if (isMouseButtonKind(kind) && line.source === "os") {
     channels.add("keyboard");

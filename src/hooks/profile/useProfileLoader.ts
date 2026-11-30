@@ -52,6 +52,14 @@ export const useProfileLoader = (): ProfileLoader => {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+  useEffect(() => {
+    const off = tauri.onProfileUpdated((next) =>
+      setProfile(normalizeTiltPanStreamFlags(migrateProfileInputs(next))),
+    );
+    return () => {
+      void off.then((unlisten) => unlisten());
+    };
+  }, []);
   const persist = async (nextProfile: Profile): Promise<boolean> => {
     try {
       await tauri.saveProfile(nextProfile);

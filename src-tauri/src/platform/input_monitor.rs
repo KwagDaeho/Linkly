@@ -28,6 +28,9 @@ static EMIT_TX: LazyLock<std::sync::mpsc::SyncSender<InputEventLine>> = LazyLock
                     continue;
                 }
                 resolve_device(&mut line);
+                if is_trackball_os_button(&line) {
+                    continue;
+                }
                 app_bus::emit("input-event", line);
             }
         })
@@ -68,9 +71,22 @@ pub struct InputEventLine {
     /// Physical device (or "Linkly" for its own injected input), when known.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub device: Option<String>,
+    /// Trigger → action for `linkRemap` lines (formatted by the UI).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub link: Option<LinkInfo>,
     /// Resolved into `device` off the event tap thread.
     #[serde(skip)]
     pub device_hint: Option<(SourceKind, Instant)>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LinkInfo {
+    /// What fired; `None` with `gesture` for a drawn shape.
+    pub trigger: Option<Activator>,
+    pub gesture: bool,
+    pub action: crate::domain::profile::Action,
+    pub long_press: bool,
 }
 
 /// The HID callback may land just after the CGEvent: give it a moment.
@@ -155,16 +171,38 @@ fn activator_summary(activator: &Activator) -> String {
     }
 }
 
-/// Mapping applied (summary already formatted, e.g. `link · fn1 → …`).
-pub fn publish_link_line(summary: String) {
-    let ts_ms = crate::clock::unix_ms();
+/// A trigger ran its action. `summary` is a plain-text fallback; the UI formats `link`.
+pub fn publish_link(summary: String, link: LinkInfo, device: Option<String>) {
     publish(InputEventLine {
-        ts_ms,
+        ts_ms: crate::clock::unix_ms(),
         source: "link",
         kind: "linkRemap".into(),
         summary: summary.clone(),
         detail: summary,
-        device: None,
+        device,
+        link: Some(link),
+        device_hint: None,
+    });
+}
+
+pub fn catalog_device_label() -> Option<String> {
+    CATALOG_LABEL.lock().clone()
+}
+
+/// Trackball (catalog HID) button edge — Fn1–3 and tilt never reach the OS as events.
+pub fn publish_device_button(id: crate::domain::device::ButtonId, down: bool) {
+    if !enabled() {
+        return;
+    }
+    let summary = format!("device {} {}", id.id_str(), if down { "down" } else { "up" });
+    publish(InputEventLine {
+        ts_ms: crate::clock::unix_ms(),
+        source: "hid",
+        kind: if down { "deviceButtonDown" } else { "deviceButtonUp" }.into(),
+        summary: summary.clone(),
+        detail: summary,
+        device: catalog_device_label(),
+        link: None,
         device_hint: None,
     });
 }
@@ -196,6 +234,7 @@ pub fn on_hid_report(report: &LastReport) {
             summary: summary.clone(),
             detail: summary,
             device: CATALOG_LABEL.lock().clone(),
+            link: None,
             device_hint: None,
         });
         return;
@@ -232,6 +271,15 @@ pub fn on_hid_report(report: &LastReport) {
         summary: summary.clone(),
         detail: summary,
         device: CATALOG_LABEL.lock().clone(),
+        link: None,
         device_hint: None,
     });
+}
+
+/// The trackball's own button lines come from HID (`deviceButton*`); its OS copies
+/// would show every press twice.
+fn is_trackball_os_button(line: &InputEventLine) -> bool {
+    matches!(line.kind.as_str(), "mouseDown" | "mouseUp")
+        && line.device.is_some()
+        && line.device == catalog_device_label()
 }

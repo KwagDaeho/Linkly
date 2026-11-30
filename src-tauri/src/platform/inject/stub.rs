@@ -15,7 +15,7 @@ pub fn maintain_restored_cursor() {}
 pub fn expire_restored_cursor_if_due() {}
 pub fn finish_restored_cursor() {}
 pub fn tick_restore_cursor(_hid_dx: f64, _hid_dy: f64) {}
-pub fn end_idle_ball_scroll() {}
+pub fn log_ball_scroll_session() {}
 pub fn move_by(_dx: f64, _dy: f64) {}
 pub fn scroll_notches_ex(
     _dx_notches: f64,

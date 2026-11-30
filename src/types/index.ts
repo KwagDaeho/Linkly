@@ -45,6 +45,7 @@ export type { CatalogSelectionResult } from "./catalog";
 export type {
   ButtonMeta,
   InputEventLine,
+  InputEventLink,
   DeviceInfoSummary,
   KeyboardInfo,
   KeyRemapCapture,

@@ -4,6 +4,19 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [2.0.6] — 2026-11-30
+
+### Added
+
+- **Input viewer: trigger → action** — each fired trigger shows as `trigger → action` (with long press / gesture), device triggers by their physical key and keyboard.
+- **Input viewer: trackball buttons** — every trackball button (incl. Fn1–3, tilt) is shown with the device name; its duplicate OS copies are hidden.
+- **Pause from the menu bar** — "Pause Linkly" in the tray menu replaces the Settings switch; the app shows a notice while paused.
+
+### Fixed
+
+- **Window showing at login with "start minimized"** — a duplicate macOS Login Item launched Linkly twice; it is now removed (launch-at-login uses the LaunchAgent only), the cleanup script itself was fixed, and reopen signals right after a hidden start are ignored (menu bar icon always opens the window).
+- **Ball scroll intermittently not scrolling / bouncing back** — ball scroll is now sent as smooth pixel scrolling instead of trackpad-style gestures (no gesture latching, rubber-band or ignored gestures), with a light axis lock; the wheel-echo filter no longer drops continuous scroll events.
+
 ## [2.0.5] — 2026-11-27
 
 ### Fixed

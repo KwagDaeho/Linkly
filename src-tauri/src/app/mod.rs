@@ -9,7 +9,7 @@ use crate::platform::lifecycle;
 use crate::persistence::{instance_lock, profile_store};
 use std::io::Write;
 use std::sync::Arc;
-use tauri::{Manager, WindowEvent};
+use tauri::WindowEvent;
 
 fn install_panic_hook() {
     std::panic::set_hook(Box::new(|info| {
@@ -65,10 +65,7 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.show();
-                let _ = window.set_focus();
-            }
+            setup::show_main_window_on_reopen(app);
         }))
         .manage(AppState {
             engine: Arc::clone(&engine),
@@ -131,12 +128,7 @@ pub fn run() {
             }
             // Dock click / Finder or Spotlight open of the running (hidden) app.
             #[cfg(target_os = "macos")]
-            tauri::RunEvent::Reopen { .. } => {
-                if let Some(window) = app_handle.get_webview_window("main") {
-                    let _ = window.show();
-                    let _ = window.set_focus();
-                }
-            }
+            tauri::RunEvent::Reopen { .. } => setup::show_main_window_on_reopen(app_handle),
             _ => {}
         });
 }

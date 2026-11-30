@@ -18,13 +18,49 @@ pub fn announce(input: &Activator, action: &Action, inject_id: ButtonId, phase: 
     {
         return;
     }
-    let input_label = input_monitor::activator_label(input);
-    let output = format_action(action);
-    let summary = match phase {
-        LinkPhase::Press => format!("link · {input_label} → {output}"),
-        LinkPhase::LongPress => format!("link · {input_label} → {output} (long press)"),
+    let long_press = matches!(phase, LinkPhase::LongPress);
+    // Device triggers fire through a stand-in proxy key: show the physical key instead.
+    let (trigger, device) = match input {
+        Activator::Key { name } => match crate::platform::keyboards::proxy_origin(name) {
+            Some((key, keyboard)) => (Activator::Key { name: key }, Some(keyboard)),
+            None => (input.clone(), None),
+        },
+        Activator::Device { .. } => (input.clone(), input_monitor::catalog_device_label()),
+        _ => (input.clone(), None),
     };
-    input_monitor::publish_link_line(summary);
+    let summary = format!(
+        "link · {} → {}{}",
+        input_monitor::activator_label(&trigger),
+        format_action(action),
+        if long_press { " (long press)" } else { "" },
+    );
+    input_monitor::publish_link(
+        summary,
+        input_monitor::LinkInfo {
+            trigger: Some(trigger),
+            gesture: false,
+            action: action.clone(),
+            long_press,
+        },
+        device,
+    );
+}
+
+/// A drawn gesture ran its action.
+pub fn announce_gesture(action: &Action) {
+    if action.is_noop() {
+        return;
+    }
+    input_monitor::publish_link(
+        format!("link · gesture → {}", format_action(action)),
+        input_monitor::LinkInfo {
+            trigger: None,
+            gesture: true,
+            action: action.clone(),
+            long_press: false,
+        },
+        None,
+    );
 }
 
 pub fn format_action(action: &Action) -> String {

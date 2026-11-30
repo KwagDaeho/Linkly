@@ -128,6 +128,7 @@ pub(crate) fn apply_active(active: bool) {
         *IGNORE_BALL_MOTION_UNTIL.lock() = Some(Instant::now() + BALL_MOTION_IGNORE);
         inject::restore_pinned_cursor();
         suppress::set_suppress_motion(false);
+        inject::log_ball_scroll_session();
     }
     if !SHUTTING_DOWN.load(Ordering::SeqCst) {
         emit_active();

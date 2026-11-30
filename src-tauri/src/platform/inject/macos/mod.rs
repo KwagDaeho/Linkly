@@ -19,7 +19,7 @@ pub use mouse::click_at_cursor;
 #[allow(unused_imports)]
 pub use mouse::{mouse_down, mouse_up};
 pub use pointer::{
-    end_idle_ball_scroll, expire_restored_cursor_if_due, finish_restored_cursor,
+    expire_restored_cursor_if_due, finish_restored_cursor, log_ball_scroll_session,
     keep_pinned_cursor, maintain_restored_cursor, move_by, pin_cursor,
     release_ball_scroll_pin_for_quit, restore_cursor_active, restore_pinned_cursor, scroll_ball,
     scroll_by_units_ex, scroll_notches_ex, set_shared_pointer_mode, shared_pointer_mode,

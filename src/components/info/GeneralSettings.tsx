@@ -16,15 +16,6 @@ export const GeneralSettings = () => {
         <SettingsRow>
           <Toggle
             variant="labelFirst"
-            checked={profile.enabled}
-            onChange={(enabled) => void settings.setEnabled(enabled)}
-          >
-            {i18n.remappingOn}
-          </Toggle>
-        </SettingsRow>
-        <SettingsRow>
-          <Toggle
-            variant="labelFirst"
             checked={autostart.enabled}
             onChange={(enabled) => void autostart.setEnabled(enabled)}
           >

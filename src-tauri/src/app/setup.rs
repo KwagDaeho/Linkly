@@ -4,7 +4,7 @@ use crate::domain::watch;
 use crate::platform::capture;
 use tauri::{
     image::Image,
-    menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem, Submenu},
+    menu::{AboutMetadata, CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     App, Manager,
 };
@@ -103,8 +103,12 @@ pub fn setup_app(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
         true,
         None::<&str>,
     )?;
+    // Global pause (was the "Link" switch in Settings): all triggers off, app stays up.
+    let paused = !app.state::<AppState>().engine.profile().enabled;
+    let pause_i = CheckMenuItem::with_id(app, "pause", "Pause Linkly", true, paused, None::<&str>)?;
     let quit_i = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&show_i, &quit_i])?;
+    let menu = Menu::with_items(app, &[&show_i, &pause_i, &quit_i])?;
+    let pause_item = pause_i.clone();
 
     let icon = app_icon();
     #[cfg(target_os = "macos")]
@@ -114,7 +118,8 @@ pub fn setup_app(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
         .icon(icon.clone())
         .menu(&menu)
         .tooltip(PRODUCT_NAME)
-        .on_menu_event(|app, event| match event.id.as_ref() {
+        .on_menu_event(move |app, event| match event.id.as_ref() {
+            "pause" => toggle_pause(app, &pause_item),
             "quit" => {
                 app.exit(0);
             }
@@ -150,6 +155,7 @@ pub fn setup_app(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
         let _ = window.set_title(crate::constants::PRODUCT_NAME);
         if start_minimized {
             let _ = window.hide();
+            mark_started_hidden();
         } else {
             let _ = window.show();
             let _ = window.set_focus();
@@ -157,4 +163,47 @@ pub fn setup_app(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     }
 
     Ok(())
+}
+
+/// When the app started hidden (login launch), a reopen/second-instance signal in the
+/// first moments is the login sequence itself (e.g. a leftover Login Item), not the user.
+static STARTED_HIDDEN_AT: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+const STARTUP_QUIET: std::time::Duration = std::time::Duration::from_secs(20);
+
+fn mark_started_hidden() {
+    let _ = STARTED_HIDDEN_AT.set(std::time::Instant::now());
+}
+
+/// Bring the main window forward for a Dock click / reopen / second launch, except
+/// right after a hidden start.
+pub fn show_main_window_on_reopen(app: &tauri::AppHandle) {
+    if STARTED_HIDDEN_AT
+        .get()
+        .is_some_and(|at| at.elapsed() < STARTUP_QUIET)
+    {
+        log::info!("ignoring reopen during hidden startup");
+        return;
+    }
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+/// Tray "Pause Linkly": flip `profile.enabled`, persist, and tell the UI.
+fn toggle_pause(app: &tauri::AppHandle, item: &CheckMenuItem<tauri::Wry>) {
+    let engine = &app.state::<AppState>().engine;
+    let mut profile = engine.profile();
+    profile.enabled = !profile.enabled;
+    let paused = !profile.enabled;
+    match crate::commands::apply_profile(engine, profile.clone()) {
+        Ok(()) => {
+            let _ = item.set_checked(paused);
+            crate::platform::app_bus::emit("profile-updated", profile);
+        }
+        Err(err) => {
+            log::warn!("pause toggle failed: {err}");
+            let _ = item.set_checked(!paused);
+        }
+    }
 }

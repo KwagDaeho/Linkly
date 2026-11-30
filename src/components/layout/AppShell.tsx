@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { EditorHost } from "@/components/editors";
 import { AppHeader, BootScreen, OverlayScrollbar } from "@/components/layout";
 import { TabBar } from "./TabBar";
+import { PausedBanner } from "./PausedBanner";
 import { UpdateBanner } from "./UpdateBanner";
 import { TabSwipePanels } from "./TabSwipePanels";
 import { MouseTab, SystemTab, TriggerTab } from "@/components/tabs";
@@ -30,6 +31,7 @@ export const AppShell = () => {
       <main className={styles.shell}>
         <AppHeader />
         <UpdateBanner />
+        <PausedBanner />
 
         <TabBar tab={tab} onTab={setTab} />
 

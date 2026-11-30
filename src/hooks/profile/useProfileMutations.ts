@@ -103,11 +103,6 @@ export const useProfileMutations = (
   };
 
   const settings: ProfileMutations["settings"] = {
-    setEnabled: async (enabled) => {
-      if (profile !== null) {
-        await persist({ ...profile, enabled });
-      }
-    },
     setStartMinimized: async (startMinimized) => {
       if (profile !== null) {
         await persist({ ...profile, startMinimized });

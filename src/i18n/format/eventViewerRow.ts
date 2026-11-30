@@ -1,0 +1,37 @@
+import { formatEventRowText } from "@/domain/input/eventViewer";
+import { formatViewerBracketPhase } from "@/domain/input/eventViewerFormat";
+import { normalizeMouseButton } from "@/domain/profile/mouseButton";
+import type { Action, InputEventLine, InputEventLink, Lang } from "@/types";
+
+import { buttonLabel, t } from "../translate";
+import { describeAction } from "./action";
+import { formatActivator } from "./activators";
+
+/** Backend serde shapes (`{ other: { number } }`) → the UI's action/activator types. */
+const uiAction = (action: Action): Action =>
+  action.type === "mouse_click"
+    ? { ...action, button: normalizeMouseButton(action.button) }
+    : action;
+
+/** `P (키보드 L) → 더블클릭`, `제스쳐 → 복사`, `… (길게)` */
+export const formatLinkRow = (link: InputEventLink, lang: Lang): string => {
+  const i18n = t(lang);
+  const trigger = link.gesture || link.trigger === null
+    ? i18n.gestureShape
+    : formatActivator(link.trigger, lang);
+  const action = describeAction(uiAction(link.action), lang);
+  const suffix = link.longPress ? ` (${i18n.viewerLongPress})` : "";
+  return `${trigger} → ${action}${suffix}`;
+};
+
+/** One viewer row: trigger → action lines, trackball buttons, then the generic format. */
+export const formatViewerRow = (line: InputEventLine, lang: Lang): string => {
+  if (line.link !== undefined) {
+    return formatLinkRow(line.link, lang);
+  }
+  const device = line.summary.match(/^device (\S+) (down|up)$/);
+  if (device !== null) {
+    return formatViewerBracketPhase(buttonLabel(device[1]!, lang), device[2] as "down" | "up");
+  }
+  return formatEventRowText(line, lang);
+};

@@ -4,7 +4,7 @@ use core_graphics::event::{
     CGEvent, CGEventTapLocation, CGEventType, CGMouseButton, EventField, ScrollEventUnit,
 };
 use core_graphics::geometry::CGPoint;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use super::{cursor_pos, cursor_state, hid_source};
 use parking_lot::Mutex;
@@ -12,14 +12,6 @@ use std::time::{Duration, Instant};
 
 static SHARED_POINTER_MODE: AtomicBool = AtomicBool::new(true);
 static PINNED_CURSOR: Mutex<Option<CGPoint>> = Mutex::new(None);
-static BALL_GESTURE: AtomicBool = AtomicBool::new(false);
-static LAST_BALL_SCROLL: Mutex<Option<Instant>> = Mutex::new(None);
-
-const SCROLL_PHASE_FIELD: u32 = 99;
-const PHASE_BEGAN: i64 = 1;
-const PHASE_CHANGED: i64 = 2;
-const PHASE_ENDED: i64 = 4;
-const BALL_GESTURE_IDLE: Duration = Duration::from_millis(80);
 
 #[link(name = "CoreGraphics", kind = "framework")]
 extern "C" {
@@ -146,7 +138,6 @@ pub fn keep_pinned_cursor() {
 
 /// Release ball-scroll / gesture pin and force the saved point for a short window.
 pub fn restore_pinned_cursor() {
-    end_ball_scroll_gesture();
     super::cursor_badge::hide();
     CURSOR_FROZEN.store(false, Ordering::SeqCst);
     crate::platform::suppress::set_cursor_lock(None);
@@ -208,7 +199,6 @@ pub fn expire_restored_cursor_if_due() {
 
 /// ⌘Q from the event tap — no main-thread AppKit scheduling.
 pub fn release_ball_scroll_pin_for_quit() {
-    end_ball_scroll_gesture();
     super::cursor_badge::abort_for_quit();
     release_pin_state();
 }
@@ -306,20 +296,31 @@ pub fn scroll_notches_ex(
             py = if v >= 0.0 { 1 } else { -1 };
         }
     }
-    post_scroll_gesture(px, py, continuous, None);
+    post_scroll(px, py, continuous);
 }
 
 /// Ball HID deltas → independent X/Y scroll. Uses ball.speed only (not wheel speed).
+/// Per ball-scroll session counters, logged when it ends (diagnoses "badge shown but
+/// nothing scrolls": no HID motion vs. events not posted vs. dropped by a tap).
+static BALL_REPORTS: AtomicU64 = AtomicU64::new(0);
+static BALL_POSTED: AtomicU64 = AtomicU64::new(0);
+
+/// Called when ball scroll turns off: log and reset the session counters.
+pub fn log_ball_scroll_session() {
+    let reports = BALL_REPORTS.swap(0, Ordering::Relaxed);
+    let posted = BALL_POSTED.swap(0, Ordering::Relaxed);
+    log::debug!("ball scroll session: motion reports {reports}, scroll posted {posted}");
+}
+
 pub fn scroll_ball(
     hid_dx: i16,
     hid_dy: i16,
     ball: &crate::domain::profile::BallScrollSettings,
 ) {
     if hid_dx == 0 && hid_dy == 0 {
-        end_idle_ball_scroll();
         return;
     }
-    end_idle_ball_scroll();
+    BALL_REPORTS.fetch_add(1, Ordering::Relaxed);
     let scale = SCROLL_BASE_VERTICAL_PX / BALL_SCROLL_DIV * ball.speed();
     let mut py = hid_dy as f64 * scale;
     let mut px = hid_dx as f64 * scale;
@@ -331,31 +332,19 @@ pub fn scroll_ball(
     if ball.invert_horizontal {
         px = -px;
     }
-    let phase = if BALL_GESTURE.swap(true, Ordering::SeqCst) {
-        PHASE_CHANGED
-    } else {
-        PHASE_BEGAN
-    };
-    post_scroll_gesture(round_scroll_px(px), round_scroll_px(py), true, Some(phase));
-    *LAST_BALL_SCROLL.lock() = Some(Instant::now());
-}
-
-/// Close a ball-scroll gesture after the ball stops, so apps do not stay
-/// locked to the first axis of a previous swipe.
-pub fn end_idle_ball_scroll() {
-    let stale = LAST_BALL_SCROLL
-        .lock()
-        .map(|t| t.elapsed() >= BALL_GESTURE_IDLE)
-        .unwrap_or(false);
-    if stale {
-        end_ball_scroll_gesture();
+    // Light axis lock: a mostly-vertical roll should not drift sideways (and back).
+    if px.abs() < py.abs() * 0.5 {
+        px = 0.0;
+    } else if py.abs() < px.abs() * 0.5 {
+        py = 0.0;
     }
-}
-
-fn end_ball_scroll_gesture() {
-    *LAST_BALL_SCROLL.lock() = None;
-    if BALL_GESTURE.swap(false, Ordering::SeqCst) {
-        post_scroll_gesture(0, 0, true, Some(PHASE_ENDED));
+    // Phase-less continuous pixel scroll (smooth mouse, not trackpad): no gesture for
+    // apps to latch to one scroller, rubber-band at edges, or ignore when they think
+    // it never began.
+    let dx = if px == 0.0 { 0 } else { round_scroll_px(px) };
+    let dy = if py == 0.0 { 0 } else { round_scroll_px(py) };
+    if post_scroll(dx, dy, true) {
+        BALL_POSTED.fetch_add(1, Ordering::Relaxed);
     }
 }
 
@@ -395,15 +384,16 @@ pub fn scroll_by_units_ex(
 }
 
 /// Post a scroll that looks like a real mouse notch: pixel delta + line/fixed fields.
-fn post_scroll_gesture(dx_px: i32, dy_px: i32, continuous: bool, phase: Option<i64>) {
-    if dx_px == 0 && dy_px == 0 && phase != Some(PHASE_ENDED) {
-        return;
+/// Returns whether an event was posted.
+fn post_scroll(dx_px: i32, dy_px: i32, continuous: bool) -> bool {
+    if dx_px == 0 && dy_px == 0 {
+        return false;
     }
     let Some(src) = hid_source() else {
-        return;
+        return false;
     };
-    // 2 wheels whenever horizontal or a 2-axis gesture is in play.
-    let wheel_count = if phase.is_some() || dx_px != 0 { 2 } else { 1 };
+    // 2 wheels whenever horizontal is in play.
+    let wheel_count = if dx_px != 0 { 2 } else { 1 };
     let dy_lines = ((dy_px as f64) / 10.0).round() as i32;
     let dx_lines = ((dx_px as f64) / 10.0).round() as i32;
     let Ok(e) = CGEvent::new_scroll_event(
@@ -414,7 +404,7 @@ fn post_scroll_gesture(dx_px: i32, dy_px: i32, continuous: bool, phase: Option<i
         dx_px,
         0,
     ) else {
-        return;
+        return false;
     };
     let dy_line_out = if dy_lines != 0 {
         dy_lines
@@ -458,10 +448,8 @@ fn post_scroll_gesture(dx_px: i32, dy_px: i32, continuous: bool, phase: Option<i
     }
     e.set_integer_value_field(
         EventField::SCROLL_WHEEL_EVENT_IS_CONTINUOUS,
-        i64::from(continuous || phase.is_some()),
+        i64::from(continuous),
     );
-    if let Some(p) = phase {
-        e.set_integer_value_field(SCROLL_PHASE_FIELD, p);
-    }
     e.post(CGEventTapLocation::Session);
+    true
 }

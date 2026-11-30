@@ -100,7 +100,17 @@ pub fn is_enabled() -> bool {
     plist_path().is_some_and(|p| p.exists()) || legacy_plist_path().is_some_and(|p| p.exists())
 }
 
+/// User turned launch-at-login on: the LaunchAgent is the only login entry, so drop
+/// any macOS Login Item for Linkly (two entries start it twice; the second launch
+/// brings the window up even with "start minimized").
 pub fn enable() -> Result<(), String> {
+    install()?;
+    #[cfg(target_os = "macos")]
+    crate::platform::login_item::remove_stale_login_items();
+    Ok(())
+}
+
+fn install() -> Result<(), String> {
     write_plist()?;
     remove_file_if_present(legacy_plist_path())
 }
@@ -130,9 +140,28 @@ pub fn refresh_if_enabled() {
     if cfg!(debug_assertions) || !running_from_applications() || !is_enabled() {
         return;
     }
-    if let Err(err) = enable() {
+    if let Err(err) = install() {
         log::warn!("launch agent refresh failed: {err}");
     }
+    remove_login_items_once();
+}
+
+/// Profiles from before login-item cleanup may still carry a duplicate Login Item.
+/// Clean it once (osascript is slow and may ask for Automation access — not every boot).
+fn remove_login_items_once() {
+    let Some(marker) = dirs::config_dir()
+        .map(|dir| dir.join(crate::constants::APP_CONFIG_DIR).join(".login-items-cleaned"))
+    else {
+        return;
+    };
+    if marker.exists() {
+        return;
+    }
+    std::thread::spawn(move || {
+        #[cfg(target_os = "macos")]
+        crate::platform::login_item::remove_stale_login_items();
+        let _ = std::fs::write(&marker, b"");
+    });
 }
 
 #[cfg(all(test, target_os = "macos"))]

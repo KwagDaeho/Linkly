@@ -254,7 +254,6 @@ pub(crate) fn run(
                         fire_due_key_repeats(&mut key_repeats, &profile_snap.pointer);
                         tilt_gate.expire(now);
                         ball_scroll::tick();
-                        inject::end_idle_ball_scroll();
                         let mut state = idle_buttons;
                         tilt_gate.apply(&mut state);
                         custom_mapping::sync_button_state(state);
@@ -536,8 +535,6 @@ pub(crate) fn run(
                             &profile_snap.ball_scroll,
                         );
                         inject::keep_pinned_cursor();
-                    } else {
-                        inject::end_idle_ball_scroll();
                     }
 
                     session.with_maps(&profile_snap, |custom_maps, button_maps| {
@@ -847,6 +844,14 @@ fn apply_button_edges(
 }
 
 fn note_catalog_button_activators(prev: ButtonState, state: ButtonState) {
+    if input_monitor::enabled() {
+        for id in state.pressed_edges(prev) {
+            input_monitor::publish_device_button(id, true);
+        }
+        for id in state.released_edges(prev) {
+            input_monitor::publish_device_button(id, false);
+        }
+    }
     if capture::combo_trigger_capture_active() {
         for id in state.released_edges(prev) {
             capture::release_combo_capture_token_for_catalog_button(id);

@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [2.0.8] — 2026-11-30
+
+### Fixed
+
+- **Duplicate hold / toggle keys** — a key already used as a ball-scroll or gesture hold/toggle key, a single trigger or a combo trigger can no longer be assigned again (gesture keys were not checked at all). A toast says where the key is in use.
+
 ## [2.0.7] — 2026-11-30
 
 ### Fixed

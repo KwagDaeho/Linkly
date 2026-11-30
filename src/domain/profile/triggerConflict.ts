@@ -6,6 +6,7 @@ import {
 import { keyModifierTokensMatch } from "@/domain/keys/modifiers";
 import { normalizeActivator } from "@/domain/profile/mouseButton";
 import { ballScrollOf } from "@/domain/profile";
+import { gestureSettingsOf } from "@/domain/profile/patches/gestures";
 import type { Activator, BallScrollSlot, Profile } from "@/types";
 
 import {
@@ -81,15 +82,42 @@ export const findButtonMappingActivatorConflict = (
   return null;
 };
 
-export const findScopedActivatorConflict = (
+/** Hold / toggle key slots that arm a mode (ball scroll, gestures). */
+export type ActivatorSlotOwner = "ballScroll" | "gesture";
+
+/** Where a key is already in use (for the "already used" toast). */
+export type ActivatorConflict =
+  | { kind: "trigger" }
+  | { kind: "combo" }
+  | { kind: ActivatorSlotOwner; slot: BallScrollSlot };
+
+export type ActivatorConflictExcept = {
+  buttonMappingEntryId?: string;
+  /** The hold/toggle slot being (re)assigned — it may keep its own key. */
+  activatorSlot?: { owner: ActivatorSlotOwner; slot: BallScrollSlot };
+};
+
+/** Every hold/toggle key a mode currently uses. */
+const activatorSlotKeys = (
+  profile: Profile,
+): { owner: ActivatorSlotOwner; slot: BallScrollSlot; activator: Activator | null | undefined }[] => {
+  const ballScroll = ballScrollOf(profile.ballScroll);
+  const gestures = gestureSettingsOf(profile);
+  return [
+    { owner: "ballScroll", slot: "toggle", activator: ballScroll.toggleActivator },
+    { owner: "ballScroll", slot: "hold", activator: ballScroll.holdActivator },
+    { owner: "gesture", slot: "toggle", activator: gestures.toggleActivator },
+    { owner: "gesture", slot: "hold", activator: gestures.holdActivator },
+  ];
+};
+
+/** What already owns `activator` in this scope, if anything. */
+export const findActivatorConflict = (
   profile: Profile,
   scope: TriggerScope,
   activator: Activator,
-  except?: {
-    buttonMappingEntryId?: string;
-    ballScrollSlot?: BallScrollSlot;
-  },
-): boolean => {
+  except?: ActivatorConflictExcept,
+): ActivatorConflict | null => {
   if (
     findButtonMappingActivatorConflict(
       profile,
@@ -98,50 +126,40 @@ export const findScopedActivatorConflict = (
       except?.buttonMappingEntryId,
     ) !== null
   ) {
-    return true;
+    return { kind: "trigger" };
   }
   // Device rows overlay common ones on purpose — only clash within the device.
   if (scope.kind === "device") {
-    return false;
+    return null;
   }
   for (const entry of scopedCustomMappingsOf(profile, scope)) {
     const trigger = comboEffectiveTrigger(entry.activator);
     if (trigger !== null && activatorsConflict(trigger, activator)) {
-      return true;
+      return { kind: "combo" };
     }
   }
-  const ballScroll = ballScrollOf(profile.ballScroll);
-  if (except?.ballScrollSlot !== "toggle") {
-    const toggle = ballScroll.toggleActivator;
-    if (
-      toggle !== null &&
-      toggle !== undefined &&
-      activatorsConflict(toggle, activator)
-    ) {
-      return true;
+  for (const key of activatorSlotKeys(profile)) {
+    const own =
+      except?.activatorSlot?.owner === key.owner && except.activatorSlot.slot === key.slot;
+    if (!own && key.activator != null && activatorsConflict(key.activator, activator)) {
+      return { kind: key.owner, slot: key.slot };
     }
   }
-  if (except?.ballScrollSlot !== "hold") {
-    const hold = ballScroll.holdActivator;
-    if (
-      hold !== null &&
-      hold !== undefined &&
-      activatorsConflict(hold, activator)
-    ) {
-      return true;
-    }
-  }
-  return false;
+  return null;
 };
+
+export const findScopedActivatorConflict = (
+  profile: Profile,
+  scope: TriggerScope,
+  activator: Activator,
+  except?: ActivatorConflictExcept,
+): boolean => findActivatorConflict(profile, scope, activator, except) !== null;
 
 export const assertScopedActivatorAvailable = (
   profile: Profile,
   scope: TriggerScope,
   activator: Activator,
-  except?: {
-    buttonMappingEntryId?: string;
-    ballScrollSlot?: BallScrollSlot;
-  },
+  except?: ActivatorConflictExcept,
 ): void => {
   if (findScopedActivatorConflict(profile, scope, activator, except)) {
     throw new DuplicateActivatorError();

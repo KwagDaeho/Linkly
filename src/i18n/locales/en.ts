@@ -56,6 +56,8 @@ export const en = {
   ballScroll: "Scroll by moving the ball",
   ballScrollToggle: "Toggle key",
   ballScrollHold: "Hold key",
+  ballScrollShort: "Ball scroll",
+  activatorInUse: "This key is already used as {where}.\nPress a different key.",
   ballScrollToggleHelp: "Press the key to switch ball movement to scroll. Press again to go back.",
   ballScrollHoldHelp: "While the key is held, ball movement becomes scroll.",
   ballScrollInvertVertical: "Invert vertical",

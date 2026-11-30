@@ -73,3 +73,46 @@ describe("findButtonMappingActivatorConflict", () => {
     ).toBe(true);
   });
 });
+
+describe("hold / toggle keys", () => {
+  const button = (number: number) =>
+    ({ type: "mouse", button: { type: "other", number } }) as const;
+  const profile = {
+    enabled: true,
+    buttonMappings: [],
+    ballScroll: { holdActivator: button(25) },
+    gestures: { holdActivator: button(26), entries: [] },
+  } as unknown as Profile;
+  const COMMON = { kind: "common" } as const;
+
+  it("rejects a key another mode already holds", async () => {
+    const { findActivatorConflict } = await import("@/domain/profile/triggerConflict");
+    expect(
+      findActivatorConflict(profile, COMMON, button(25), {
+        activatorSlot: { owner: "gesture", slot: "hold" },
+      }),
+    ).toEqual({ kind: "ballScroll", slot: "hold" });
+    expect(
+      findActivatorConflict(profile, COMMON, button(26), {
+        activatorSlot: { owner: "ballScroll", slot: "toggle" },
+      }),
+    ).toEqual({ kind: "gesture", slot: "hold" });
+  });
+
+  it("lets a slot keep its own key and accepts free keys", async () => {
+    const { findActivatorConflict } = await import("@/domain/profile/triggerConflict");
+    expect(
+      findActivatorConflict(profile, COMMON, button(26), {
+        activatorSlot: { owner: "gesture", slot: "hold" },
+      }),
+    ).toBeNull();
+    expect(findActivatorConflict(profile, COMMON, button(30))).toBeNull();
+  });
+
+  it("names where the key is used", async () => {
+    const { formatActivatorConflict } = await import("@/i18n");
+    expect(formatActivatorConflict({ kind: "gesture", slot: "hold" }, "ko")).toContain(
+      "제스쳐 홀딩키로",
+    );
+  });
+});

@@ -56,6 +56,8 @@ export const ko = {
   ballScroll: "볼을 움직여 스크롤하기",
   ballScrollToggle: "토글키",
   ballScrollHold: "홀딩키",
+  ballScrollShort: "볼 스크롤",
+  activatorInUse: "이미 {where}로 사용 중인 키입니다.\n다른 키를 눌러 주세요.",
   ballScrollToggleHelp:
     "해당 키를 누르면 그 때부터 볼의 움직임이 스크롤로 전환됩니다. 다시 누르면 원래대로 돌아갑니다.",
   ballScrollHoldHelp: "해당 키를 누르고 있는 동안 볼의 움직임이 스크롤로 전환됩니다.",

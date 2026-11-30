@@ -4,6 +4,17 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [2.0.7] — 2026-11-30
+
+### Fixed
+
+- **Linkly window dropping behind other apps** when a hold key showed the ball-scroll badge or gesture trail — the overlay no longer switches Linkly to background mode while Linkly itself is the active app.
+
+### Changed
+
+- **Gesture drawing** — wider dialog with clearer one-stroke wording (direction and order matter); with no hold/toggle key set, Add / Redraw shows a two-line toast instead of opening the dialog.
+- **Toasts** — pop in and out like a chat bubble (fade only with Reduce Motion); line breaks in messages are shown.
+
 ## [2.0.6] — 2026-11-30
 
 ### Added

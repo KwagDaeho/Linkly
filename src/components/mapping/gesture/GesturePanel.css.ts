@@ -54,3 +54,10 @@ export const description = style({
   fontSize: "0.84rem",
   lineHeight: 1.5,
 });
+
+/** Wide enough that the first hint line stays on one line. */
+export const drawDialog = style({});
+
+globalStyle(`${drawDialog}${drawDialog}`, {
+  width: "min(100%, 38rem)",
+});

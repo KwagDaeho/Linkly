@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { publishToast } from "@/services/toastBus";
 import { cx } from "@/utils/cx";
 
 import { ActivatorSlotRow } from "../ActivatorSlotRow";
@@ -43,6 +44,15 @@ export const GesturePanel = () => {
     );
   };
 
+  // Shapes are drawn with the gesture keys: without one, say so instead of opening.
+  const openDrawing = (next: Drawing) => {
+    if (gestures.holdActivator == null && gestures.toggleActivator == null) {
+      publishToast(i18n.gestureDrawNeedsKey);
+      return;
+    }
+    setDrawing(next);
+  };
+
   const save = (points: GesturePoint[]) => {
     const target = drawing;
     setDrawing(null);
@@ -67,7 +77,7 @@ export const GesturePanel = () => {
         <SettingsRow stack>{keyRow("hold")}</SettingsRow>
       </SettingsList>
       <div className={panelStyles.toolbar}>
-        <Button className={panelStyles.addButton} onClick={() => setDrawing({ id: null })}>
+        <Button className={panelStyles.addButton} onClick={() => openDrawing({ id: null })}>
           {i18n.customMappingAdd}
         </Button>
       </div>
@@ -91,7 +101,7 @@ export const GesturePanel = () => {
               <GestureRow
                 entry={entry}
                 reorder={reorder}
-                onRedraw={() => setDrawing({ id: entry.id, initial: entry.template })}
+                onRedraw={() => openDrawing({ id: entry.id, initial: entry.template })}
                 onPick={(value) => catalogSelection.selectGesture(entry.id, value)}
                 onRemove={() => gestureMutations.remove(entry.id)}
               />
@@ -102,7 +112,6 @@ export const GesturePanel = () => {
       {drawing !== null ? (
         <GestureDrawModal
           initial={drawing.initial}
-          ready={gestures.holdActivator != null || gestures.toggleActivator != null}
           onSave={save}
           onClose={() => setDrawing(null)}
         />

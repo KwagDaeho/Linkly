@@ -28,16 +28,26 @@ const ACTIVATION_POLICY_REGULAR: i64 = 0;
 pub const RAISE_INTERVAL_MS: u64 = 60;
 
 static OVERLAY_POLICY_REFS: AtomicU32 = AtomicU32::new(0);
+/// Whether the first retain actually switched to accessory (so release switches back).
+static OVERLAY_POLICY_SWITCHED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
 
 pub fn stop_raise_loop(raising: &std::sync::atomic::AtomicBool) {
     raising.store(false, std::sync::atomic::Ordering::SeqCst);
 }
 
 /// Regular apps cannot layer windows into another app's full-screen Space.
-/// While any overlay is visible, switch to accessory (tray-only) activation.
+/// While any overlay is visible, switch to accessory (tray-only) activation — but
+/// not while Linkly itself is the active app: that switch deactivates it and macOS
+/// brings another app forward, dropping Linkly's window behind everything. (When
+/// Linkly is active, the current Space is not another app's full-screen one.)
 pub fn retain_overlay_activation_policy() {
     if OVERLAY_POLICY_REFS.fetch_add(1, Ordering::SeqCst) == 0 {
-        unsafe { set_activation_policy(ACTIVATION_POLICY_ACCESSORY) };
+        let switch = !unsafe { app_is_active() };
+        OVERLAY_POLICY_SWITCHED.store(switch, Ordering::SeqCst);
+        if switch {
+            unsafe { set_activation_policy(ACTIVATION_POLICY_ACCESSORY) };
+        }
     }
 }
 
@@ -51,12 +61,18 @@ pub fn release_overlay_activation_policy() {
             .compare_exchange(count, count - 1, Ordering::SeqCst, Ordering::SeqCst)
             .is_ok()
         {
-            if count == 1 {
+            if count == 1 && OVERLAY_POLICY_SWITCHED.swap(false, Ordering::SeqCst) {
                 unsafe { set_activation_policy(ACTIVATION_POLICY_REGULAR) };
             }
             return;
         }
     }
+}
+
+unsafe fn app_is_active() -> bool {
+    let app: id = msg_send![class!(NSApplication), sharedApplication];
+    let active: cocoa::base::BOOL = msg_send![app, isActive];
+    active == cocoa::base::YES
 }
 
 unsafe fn set_activation_policy(policy: i64) {

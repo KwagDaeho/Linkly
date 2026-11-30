@@ -16,8 +16,6 @@ const PAD = 40;
 interface GestureDrawModalProps {
   /** Existing shape (redraw), shown until a new stroke arrives. */
   initial?: GesturePoint[];
-  /** A hold or toggle key is assigned. */
-  ready: boolean;
   onSave: (points: GesturePoint[]) => void;
   onClose: () => void;
 }
@@ -26,7 +24,7 @@ interface GestureDrawModalProps {
  * Shapes are drawn with the gesture keys themselves (same motion as when they are
  * used later); the backend records the stroke while this dialog is open.
  */
-export const GestureDrawModal = ({ initial, ready, onSave, onClose }: GestureDrawModalProps) => {
+export const GestureDrawModal = ({ initial, onSave, onClose }: GestureDrawModalProps) => {
   const { i18n } = usePrefs();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [points, setPoints] = useState<GesturePoint[]>([]);
@@ -84,12 +82,13 @@ export const GestureDrawModal = ({ initial, ready, onSave, onClose }: GestureDra
   return (
     <Modal
       portal
+      className={styles.drawDialog}
       title={i18n.gestureDrawTitle}
       onBackdropClick={onClose}
       onEscape={onClose}
     >
       <Muted as="p" className={styles.drawHint}>
-        {ready ? i18n.gestureDrawHint : i18n.gestureDrawNeedsKey}
+        {i18n.gestureDrawHint}
       </Muted>
       <canvas ref={canvasRef} className={styles.canvas} />
       <ModalActions

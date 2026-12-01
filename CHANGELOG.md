@@ -4,6 +4,20 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [2.1.0] — 2026-12-01
+
+### Added
+
+- **Works with any mouse / trackball** —
+  - **Ball scroll** turns pointer motion of any device into scroll while its key is active (the ELECOM HUGE included; trackpad motion too).
+  - **Cursor speed, acceleration, scroll speed and invert** (Mouse tab) apply to every connected device, not only the HUGE.
+  - **Hidden buttons** — while a trigger / hold / toggle key is being captured, buttons that send no normal event (raw HID only, like the HUGE's Fn keys) are detected automatically and can be used as triggers ("Product · Button N"). Normal clicks are never taken for hidden buttons.
+
+### Changed
+
+- **Gesture drawing** — filled arrow head, head and start dot in a slightly different color; the head follows the end of the line; the old shape disappears as soon as a new stroke starts.
+- **Dialogs** — with Cancel and Save, Cancel sits on the left edge and Save on the right.
+
 ## [2.0.8] — 2026-11-30
 
 ### Fixed

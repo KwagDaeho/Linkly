@@ -38,3 +38,4 @@ export const hitCaptureCancelAtPointer = (): boolean => {
   }
   return target.closest(`[${CAPTURE_CANCEL_ATTR}]`) !== null;
 };
+

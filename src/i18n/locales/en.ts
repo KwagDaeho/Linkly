@@ -57,6 +57,8 @@ export const en = {
   ballScrollToggle: "Toggle key",
   ballScrollHold: "Hold key",
   ballScrollShort: "Ball scroll",
+  rawButton: "Button",
+  pointerScopeNote: "These settings apply to every connected mouse, trackball and trackpad.",
   activatorInUse: "This key is already used as {where}.\nPress a different key.",
   ballScrollToggleHelp: "Press the key to switch ball movement to scroll. Press again to go back.",
   ballScrollHoldHelp: "While the key is held, ball movement becomes scroll.",

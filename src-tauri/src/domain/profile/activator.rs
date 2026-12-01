@@ -13,6 +13,15 @@ pub enum Activator {
     Key { name: String },
     Mouse { button: MouseClickButton },
     Device { button: ButtonId },
+    /// A button that sends no normal event, learned from a device's raw HID report:
+    /// `bit` of report `report` on device `vid-pid`. `name` is the product (display only).
+    RawButton {
+        device: String,
+        report: u8,
+        bit: u16,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        name: Option<String>,
+    },
 }
 
 /// Keyboard chord + any captured input (`trigger`) for custom mappings.
@@ -88,7 +97,14 @@ impl Activator {
     /// Exact match (mouse buttons compare by event number). No ±1 tolerance: that made
     /// neighbouring buttons (e.g. Button 26 / 27) trigger each other.
     pub fn same_as(&self, other: &Self) -> bool {
-        self == other
+        match (self, other) {
+            // The product name is display-only.
+            (
+                Activator::RawButton { device: a, report: ra, bit: ba, .. },
+                Activator::RawButton { device: b, report: rb, bit: bb, .. },
+            ) => a == b && ra == rb && ba == bb,
+            _ => self == other,
+        }
     }
 
     /// Match stored activator to live OS/HID input (incl. catalog ↔ shared pointer mouse).

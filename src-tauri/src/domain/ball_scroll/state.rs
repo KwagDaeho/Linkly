@@ -152,3 +152,8 @@ pub(crate) fn emit_active() {
     };
     app_bus::set_tray_tooltip(tip);
 }
+
+/// Current ball-scroll settings (speed / invert) for the scroll path.
+pub fn current_settings() -> BallScrollSettings {
+    SETTINGS.lock().clone()
+}

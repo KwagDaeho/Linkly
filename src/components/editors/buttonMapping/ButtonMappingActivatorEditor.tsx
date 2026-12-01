@@ -1,6 +1,7 @@
 import { activatorRejectedMessage } from "@/domain/editors";
 import { usePrefs } from "@/hooks/prefs";
 import { useEditor } from "@/hooks/editor";
+import { useRawButtonCapture } from "@/hooks/useRawButtonCapture";
 
 import { CapturePromptModal } from "../shared";
 import type { EditorMode } from "@/types";
@@ -25,6 +26,7 @@ export const ButtonMappingActivatorEditor = (
     tilt: i18n.activatorRejectedTilt,
     duplicate: i18n.buttonMappingAlreadyRegistered,
   });
+  useRawButtonCapture();
   const waitingLabel =
     rejectedMessage !== null
       ? rejectedMessage

@@ -4,7 +4,7 @@ import {
   normalizeActivator,
   normalizeMouseButton,
 } from "@/domain/profile/mouseButton";
-import { buttonLabel, entryLabel } from "../translate";
+import { buttonLabel, t, entryLabel } from "../translate";
 import { formatKeyChord } from "./keys";
 /** Catalog entry ids for injectable mouse-click actions (SSOT with ACTION_CATALOG). */
 const MOUSE_CLICK_ENTRY = {
@@ -40,6 +40,10 @@ export const formatActivator = (activator: Activator, lang: Lang): string => {
   }
   if (normalized.type === "mouse") {
     return mouseClickLabel(normalized.button, lang);
+  }
+  if (normalized.type === "raw_button") {
+    const button = `${t(lang).rawButton} ${normalized.bit}`;
+    return normalized.name ? `${normalized.name} · ${button}` : button;
   }
   return deviceButtonLabel(normalized.button, lang);
 };

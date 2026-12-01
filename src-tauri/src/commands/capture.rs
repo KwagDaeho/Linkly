@@ -34,3 +34,9 @@ pub fn set_ui_modal(active: bool) {
 pub fn merge_combo_capture_token(token: String) {
     capture::merge_combo_capture_token(token);
 }
+
+/// "Learn a hidden button": the next raw-only button press becomes the captured trigger.
+#[tauri::command]
+pub fn set_raw_button_learn(active: bool) {
+    crate::platform::raw_buttons::set_learning(active);
+}

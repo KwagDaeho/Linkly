@@ -151,10 +151,9 @@ pub(crate) fn run(
             continue;
         }
 
+        // Ball scroll works from OS pointer motion (any device), so a missing
+        // catalog trackball no longer ends it.
         let Some(info) = device_info else {
-            // No trackball to scroll with: a keyboard toggle must not pin the
-            // cursor or keep swallowing other mice's wheel.
-            stop_ball_scroll();
             std::thread::sleep(Duration::from_millis(800));
             continue;
         };
@@ -433,23 +432,6 @@ pub(crate) fn run(
                                 dy *= flatten;
                             }
                         }
-                        let pan_is_stream_scroll = match parsed.pan.cmp(&0) {
-                            std::cmp::Ordering::Less => tilt_uses_pan_stream(
-                                &binding_of(
-                                    &profile_snap,
-                                    ButtonId::WheelTiltLeft,
-                                ),
-                            ),
-                            std::cmp::Ordering::Greater => tilt_uses_pan_stream(
-                                &binding_of(
-                                    &profile_snap,
-                                    ButtonId::WheelTiltRight,
-                                ),
-                            ),
-                            std::cmp::Ordering::Equal => false,
-                        };
-                        let scrolling =
-                            parsed.wheel != 0 || (parsed.pan != 0 && pan_is_stream_scroll);
                         let takeover = pointer_takeover_active(
                             &held,
                             &pending,
@@ -467,11 +449,9 @@ pub(crate) fn run(
                         let (out_x, out_y) = if ball_scroll_on {
                             (0.0, 0.0)
                         } else if shared && !takeover {
-                            if scrolling {
-                                (0.0, 0.0)
-                            } else {
-                                (dx - raw_x, dy - raw_y)
-                            }
+                            // Cursor speed / acceleration are applied to the OS motion
+                            // of every device in the suppress tap.
+                            (0.0, 0.0)
                         } else {
                             (dx, dy)
                         };
@@ -527,13 +507,9 @@ pub(crate) fn run(
                         }
                     }
 
+                    // Ball scroll itself comes from OS motion in the suppress tap (all
+                    // devices); here only keep the cursor pinned.
                     if ball_scroll_on {
-                        inject::keep_pinned_cursor();
-                        inject::scroll_ball(
-                            parsed.dx,
-                            parsed.dy,
-                            &profile_snap.ball_scroll,
-                        );
                         inject::keep_pinned_cursor();
                     }
 
@@ -586,10 +562,10 @@ pub(crate) fn run(
         release_regular(&mut held, &mut pending, &mut scroll_repeats, &mut key_repeats);
         session.clear_maps();
         tilt_gate = TiltHoldGate::default();
-        // Release catalog hold activators and stop ball-scroll: tick() only runs in
-        // the inner loop, so a pin / wheel drop would otherwise outlive the device.
+        // Release catalog hold activators (a trackball button holding ball scroll or a
+        // gesture ends with it); a keyboard-held ball scroll keeps going on OS motion.
         note_activator_edges(prev, ButtonState::default());
-        stop_ball_scroll();
+        inject::finish_restored_cursor();
         prev = ButtonState::default();
         last_raw = ButtonState::default();
         button_debounce.reset();

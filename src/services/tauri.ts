@@ -86,3 +86,7 @@ export const setGestureRecording = async (active: boolean): Promise<void> => {
 /** Profile changed outside the UI (tray "Pause Linkly"). */
 export const onProfileUpdated = (handler: (profile: Profile) => void): Promise<UnlistenFn> =>
   listen<Profile>("profile-updated", (event) => handler(event.payload));
+/** Arm / cancel learning of a hidden (raw-only) mouse button; the result arrives as an activator capture. */
+export const setRawButtonLearn = async (active: boolean): Promise<void> => {
+  await invoke("set_raw_button_learn", { active });
+};

@@ -93,6 +93,8 @@ pub fn setup_app(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     if watch::needs_os_event_watch(&profile) || crate::platform::input_monitor::enabled() {
         capture::ensure_watch_tap();
     }
+    // Ball scroll and scroll speed/invert work on OS events from any device.
+    crate::platform::suppress::ensure_started();
     #[cfg(target_os = "macos")]
     install_app_menu(app)?;
 

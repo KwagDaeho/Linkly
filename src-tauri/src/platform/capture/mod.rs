@@ -10,6 +10,7 @@ use crate::platform::app_bus;
 
 pub use emit::{
     emit_activator_from_hid, emit_capture_left_pointer, emit_combo_trigger_catalog_button,
+    emit_learned_activator,
     merge_combo_capture_token, release_combo_capture_token_for_catalog_button,
 };
 pub use session::{

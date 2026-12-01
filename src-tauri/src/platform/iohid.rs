@@ -16,6 +16,9 @@ pub type IOHIDValueRef = *mut c_void;
 pub type IOReturn = i32;
 pub type DeviceCallback = extern "C" fn(*mut c_void, IOReturn, *mut c_void, IOHIDDeviceRef);
 pub type ValueCallback = extern "C" fn(*mut c_void, IOReturn, *mut c_void, IOHIDValueRef);
+/// `IOHIDReportCallback`: (context, result, sender device, type, report id, report, length).
+pub type ReportCallback =
+    extern "C" fn(*mut c_void, IOReturn, *mut c_void, u32, u32, *mut u8, isize);
 
 #[link(name = "IOKit", kind = "framework")]
 extern "C" {
@@ -43,6 +46,13 @@ extern "C" {
     );
     fn IOHIDManagerOpen(manager: IOHIDManagerRef, options: u32) -> IOReturn;
     fn IOHIDDeviceGetProperty(device: IOHIDDeviceRef, key: *const c_void) -> *const c_void;
+    fn IOHIDDeviceRegisterInputReportCallback(
+        device: IOHIDDeviceRef,
+        report: *mut u8,
+        report_length: isize,
+        callback: ReportCallback,
+        context: *mut c_void,
+    );
     fn IOHIDValueGetElement(value: IOHIDValueRef) -> IOHIDElementRef;
     fn IOHIDValueGetIntegerValue(value: IOHIDValueRef) -> isize;
     fn IOHIDElementGetUsagePage(element: IOHIDElementRef) -> u32;
@@ -139,4 +149,18 @@ pub fn run_manager(
         CFRunLoop::run_current();
     }
     true
+}
+
+/// Receive raw input reports of `device` (scheduled on the manager's run loop).
+/// `buffer` must outlive the device (callers keep it until removal).
+pub fn register_input_reports(device: IOHIDDeviceRef, buffer: &mut [u8], callback: ReportCallback) {
+    unsafe {
+        IOHIDDeviceRegisterInputReportCallback(
+            device,
+            buffer.as_mut_ptr(),
+            buffer.len() as isize,
+            callback,
+            std::ptr::null_mut(),
+        );
+    }
 }

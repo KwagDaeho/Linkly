@@ -88,6 +88,7 @@ pub fn run() {
             commands::relaunch_app,
             commands::set_accent_color,
             commands::set_gesture_recording,
+            commands::set_raw_button_learn,
             commands::button_catalog,
             commands::set_key_capture,
             commands::apply_capture_session,

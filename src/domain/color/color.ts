@@ -84,3 +84,14 @@ export const LIGHT_INK_BELOW_LIGHTNESS = 58;
 /** Text on the accent: white on deep accents, dark on bright ones. */
 export const accentInk = (rgb: Rgb): "light" | "dark" =>
   lightness(rgb) < LIGHT_INK_BELOW_LIGHTNESS ? "light" : "dark";
+
+/** Linear blend of two hex colors (`t` = 0 → a, 1 → b). */
+export const mixHex = (a: string, b: string, t: number): string => {
+  const x = hexToRgb(a);
+  const y = hexToRgb(b);
+  return rgbToHex({
+    r: x.r + (y.r - x.r) * t,
+    g: x.g + (y.g - x.g) * t,
+    b: x.b + (y.b - x.b) * t,
+  });
+};

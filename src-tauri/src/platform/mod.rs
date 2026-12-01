@@ -5,6 +5,7 @@ pub mod autorelease;
 pub mod capture;
 pub mod input_monitor;
 pub mod input_sources;
+pub mod raw_buttons;
 pub mod inject;
 #[cfg(target_os = "macos")]
 pub mod iohid;

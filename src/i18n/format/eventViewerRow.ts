@@ -29,6 +29,10 @@ export const formatViewerRow = (line: InputEventLine, lang: Lang): string => {
   if (line.link !== undefined) {
     return formatLinkRow(line.link, lang);
   }
+  const raw = line.summary.match(/^raw (\d+) (down|up)$/);
+  if (raw !== null) {
+    return formatViewerBracketPhase(`${t(lang).rawButton} ${raw[1]}`, raw[2] as "down" | "up");
+  }
   const device = line.summary.match(/^device (\S+) (down|up)$/);
   if (device !== null) {
     return formatViewerBracketPhase(buttonLabel(device[1]!, lang), device[2] as "down" | "up");

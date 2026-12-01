@@ -83,7 +83,7 @@ pub fn hid_button_for_activator(activator: &Activator) -> Option<ButtonId> {
     match activator {
         Activator::Device { button } => Some(*button),
         Activator::Mouse { button } => hid_button_for_mouse(button),
-        Activator::Key { .. } => None,
+        Activator::Key { .. } | Activator::RawButton { .. } => None,
     }
 }
 

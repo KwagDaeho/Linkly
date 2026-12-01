@@ -25,7 +25,9 @@ export type ButtonBinding = {
 export type Activator =
   | { type: "key"; name: string }
   | { type: "mouse"; button: MouseClickButton }
-  | { type: "device"; button: ButtonId };
+  | { type: "device"; button: ButtonId }
+  /** A button with no normal event, learned from a device's raw HID report. */
+  | { type: "raw_button"; device: string; report: number; bit: number; name?: string };
 
 export type BallScrollSlot = "toggle" | "hold";
 

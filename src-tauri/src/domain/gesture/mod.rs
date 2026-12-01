@@ -193,6 +193,10 @@ fn begin() {
         return;
     }
     let stroke = STROKE.fetch_add(1, Ordering::SeqCst) + 1;
+    if is_recording() {
+        // The draw dialog clears the previous shape as soon as a new stroke starts.
+        crate::platform::app_bus::emit("gesture-recording-started", ());
+    }
     {
         let (x, y) = inject::cursor_location();
         let mut points = POINTS.lock();

@@ -106,6 +106,9 @@ mod mouse {
     /// IOHIDDeviceRef → (vid, pid, product).
     static DEVICES: LazyLock<Mutex<HashMap<usize, (u16, u16, String)>>> =
         LazyLock::new(|| Mutex::new(HashMap::new()));
+    /// Raw input report buffers handed to IOKit (one per watched device).
+    static REPORT_BUFFERS: LazyLock<Mutex<HashMap<usize, Box<[u8]>>>> =
+        LazyLock::new(|| Mutex::new(HashMap::new()));
 
     /// Started the first time the viewer opens; stays up (callbacks only note a label).
     pub fn ensure_started() {
@@ -134,13 +137,41 @@ mod mouse {
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty())
             .unwrap_or_else(|| "Mouse".into());
-        DEVICES
-            .lock()
-            .insert(device as usize, (id("VendorID"), id("ProductID"), product));
+        let (vid, pid) = (id("VendorID"), id("ProductID"));
+        crate::platform::raw_buttons::attach(device as usize, vid, pid, &product);
+        if crate::platform::raw_buttons::wants(device as usize) {
+            let size = iohid::device_int(device, "MaxInputReportSize")
+                .and_then(|n| usize::try_from(n).ok())
+                .filter(|n| *n > 0)
+                .unwrap_or(64);
+            // Lives until the device goes away (removed in `on_remove`).
+            let mut buffer = vec![0u8; size].into_boxed_slice();
+            iohid::register_input_reports(device, &mut buffer, on_report);
+            REPORT_BUFFERS.lock().insert(device as usize, buffer);
+        }
+        DEVICES.lock().insert(device as usize, (vid, pid, product));
+    }
+
+    extern "C" fn on_report(
+        _: *mut c_void,
+        _: IOReturn,
+        sender: *mut c_void,
+        _report_type: u32,
+        report_id: u32,
+        report: *mut u8,
+        length: isize,
+    ) {
+        if report.is_null() || length <= 0 {
+            return;
+        }
+        let bytes = unsafe { std::slice::from_raw_parts(report, length as usize) };
+        crate::platform::raw_buttons::on_report(sender as usize, report_id, bytes);
     }
 
     extern "C" fn on_remove(_: *mut c_void, _: IOReturn, _: *mut c_void, device: IOHIDDeviceRef) {
         DEVICES.lock().remove(&(device as usize));
+        crate::platform::raw_buttons::detach(device as usize);
+        REPORT_BUFFERS.lock().remove(&(device as usize));
     }
 
     extern "C" fn on_value(_: *mut c_void, _: IOReturn, _: *mut c_void, value: IOHIDValueRef) {

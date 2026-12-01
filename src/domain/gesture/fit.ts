@@ -46,13 +46,22 @@ export const arrowHead = (
   if (tip === undefined) {
     return null;
   }
-  // Direction from a point ~2 heads back, so a final jitter does not skew it.
+  // Aim along the part of the line the head covers: walk back one head length along
+  // the path (not a straight chord), so on a curve the head stays centred on the line.
+  const length = size * Math.cos(Math.PI / 6);
   let from: GesturePoint | undefined;
-  for (let i = points.length - 2; i >= 0; i -= 1) {
-    from = points[i];
-    if (Math.hypot(tip.x - from.x, tip.y - from.y) >= size * 2) {
+  let walked = 0;
+  for (let i = points.length - 1; i > 0; i -= 1) {
+    const a = points[i]!;
+    const b = points[i - 1]!;
+    const step = Math.hypot(a.x - b.x, a.y - b.y);
+    if (walked + step >= length) {
+      const t = step === 0 ? 0 : (length - walked) / step;
+      from = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
       break;
     }
+    walked += step;
+    from = b;
   }
   if (from === undefined || (from.x === tip.x && from.y === tip.y)) {
     return null;
@@ -63,4 +72,20 @@ export const arrowHead = (
     y: tip.y - size * Math.sin(angle + offset),
   });
   return [wing(Math.PI / 6), tip, wing(-Math.PI / 6)];
+};
+
+/** The path with its last `length` (along the path) removed — the line ends under the arrow head. */
+export const trimPathEnd = (points: GesturePoint[], length: number): GesturePoint[] => {
+  let walked = 0;
+  for (let i = points.length - 1; i > 0; i -= 1) {
+    const a = points[i]!;
+    const b = points[i - 1]!;
+    const step = Math.hypot(a.x - b.x, a.y - b.y);
+    if (walked + step >= length) {
+      const t = step === 0 ? 0 : (length - walked) / step;
+      return [...points.slice(0, i), { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }];
+    }
+    walked += step;
+  }
+  return points.slice(0, 1);
 };

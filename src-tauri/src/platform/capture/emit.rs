@@ -72,3 +72,8 @@ pub fn emit_combo_trigger_catalog_button(button: ButtonId) {
         super::macos::emit_combo_preview();
     }
 }
+
+/// A raw button learned outside the tap: hand it to whatever capture is open.
+pub fn emit_learned_activator(activator: Activator) {
+    emit_activator_choice(activator);
+}

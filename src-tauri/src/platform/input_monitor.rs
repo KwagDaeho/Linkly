@@ -168,6 +168,7 @@ fn activator_summary(activator: &Activator) -> String {
             MouseClickButton::Other { number } => format!("Button {}", number + 1),
         },
         Activator::Device { button } => (*button).id_str().to_string(),
+        Activator::RawButton { bit, .. } => format!("raw {bit}"),
     }
 }
 
@@ -187,6 +188,24 @@ pub fn publish_link(summary: String, link: LinkInfo, device: Option<String>) {
 
 pub fn catalog_device_label() -> Option<String> {
     CATALOG_LABEL.lock().clone()
+}
+
+/// Learned raw button edge (no OS event exists for it).
+pub fn publish_raw_button(device: &str, bit: u16, down: bool) {
+    if !enabled() {
+        return;
+    }
+    let summary = format!("raw {bit} {}", if down { "down" } else { "up" });
+    publish(InputEventLine {
+        ts_ms: crate::clock::unix_ms(),
+        source: "hid",
+        kind: if down { "deviceButtonDown" } else { "deviceButtonUp" }.into(),
+        summary: summary.clone(),
+        detail: summary,
+        device: Some(device.to_string()),
+        link: None,
+        device_hint: None,
+    });
 }
 
 /// Trackball (catalog HID) button edge — Fn1–3 and tilt never reach the OS as events.

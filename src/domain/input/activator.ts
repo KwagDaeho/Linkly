@@ -55,5 +55,9 @@ export const activatorsEqual = (
   if (a.type === "device" && b.type === "device") {
     return a.button === b.button;
   }
+  if (a.type === "raw_button" && b.type === "raw_button") {
+    // `name` is display-only.
+    return a.device === b.device && a.report === b.report && a.bit === b.bit;
+  }
   return false;
 };

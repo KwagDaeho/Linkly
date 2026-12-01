@@ -13,5 +13,7 @@ pub fn activator_capture_token(activator: &Activator) -> Option<String> {
         Activator::Device { button } => {
             Some(chord_token::capture_token_for_button_id(*button).to_string())
         }
+        // Not part of keyboard chords.
+        Activator::RawButton { .. } => None,
     }
 }

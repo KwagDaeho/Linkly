@@ -11,4 +11,5 @@ pub mod remap;
 pub mod remap_session;
 pub mod engine;
 pub mod link_event;
+pub mod os_input;
 pub mod watch;

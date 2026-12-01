@@ -3,6 +3,8 @@ import { usePrefs } from "@/hooks/prefs";
 import { useEditor } from "@/hooks/editor";
 import type { ActivatorEditorState } from "@/types";
 
+import { useRawButtonCapture } from "@/hooks/useRawButtonCapture";
+
 import { CapturePromptModal } from "../shared";
 
 interface BallScrollActivatorEditorProps {
@@ -24,8 +26,11 @@ export const BallScrollActivatorEditor = (props: BallScrollActivatorEditorProps)
     editor.slot === "toggle"
       ? i18n.ballScrollActivatorHintToggle
       : i18n.ballScrollActivatorHintHold;
+  useRawButtonCapture();
   const statusMessage =
-    rejectedMessage !== null ? rejectedMessage : i18n.activatorWaiting;
+    rejectedMessage !== null
+      ? rejectedMessage
+      : i18n.activatorWaiting;
 
   return (
     <CapturePromptModal

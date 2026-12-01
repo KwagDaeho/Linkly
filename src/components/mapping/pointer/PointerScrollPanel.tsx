@@ -9,7 +9,9 @@ import {
 } from "@/domain/profile";
 import { usePrefs, useProfileCtx } from "@/hooks";
 import { formatSpeedPair } from "@/utils/format";
-import { Panel, RangeField, SettingsList, SettingsRow, Toggle } from "@/components/ui";
+import { Muted, Panel, RangeField, SettingsList, SettingsRow, Toggle } from "@/components/ui";
+
+import * as styles from "./PointerScrollPanel.css";
 
 export const PointerScrollPanel = () => {
   const { i18n } = usePrefs();
@@ -20,6 +22,9 @@ export const PointerScrollPanel = () => {
   const profilePointer = profile.pointer;
   return (
     <Panel variant="plain">
+      <Muted as="p" className={styles.scopeNote}>
+        {i18n.pointerScopeNote}
+      </Muted>
       <SettingsList>
         <SettingsRow>
           <RangeField

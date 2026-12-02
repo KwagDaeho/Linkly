@@ -1,6 +1,7 @@
 export type {
   PermissionKind,
   PermissionStatus,
+  HidHelperStatus,
   ActionSlot,
   HoldCapturePhase,
   EditorMode,

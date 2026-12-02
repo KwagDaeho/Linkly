@@ -4,6 +4,26 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [2.2.0] — 2026-12-02
+
+### Added
+
+- **Multiple keyboards in password fields** — macOS Secure Input hides keys from apps while you type a password, so a modifier on one keyboard (e.g. left keyboard Shift) did not combine with a key on another. A small root helper (`linkly-hidd`) now merges your external keyboards into one virtual keyboard (Karabiner DriverKit VirtualHIDDevice driver), so combos work there too.
+  - One-time setup from **System → Multiple keyboards**: driver and helper install with one administrator prompt, then the driver approval in System Settings. A setup window shows each step as it progresses.
+  - With two or more external keyboards and setup not done, Linkly offers setup on launch. **Ignore** stops the offer for good; setup stays available in the System tab.
+  - With a single keyboard the section is hidden and the helper leaves the keyboard alone.
+- **Log file** — `~/Library/Logs/Linkly/linkly.log` (info level, appended, restarted past 4 MB), plus diagnostics for slow or disabled key taps.
+
+### Changed
+
+- **Input viewer shows the whole flow** — every trigger reads `[ key ] Down` → `[Trigger - Common | device] [key] → [action]` → `[ key ] Up`, with the trigger tag in its own color.
+  - Keys remapped by a keyboard's own trigger show the key you actually pressed, not the stand-in key or only the result.
+  - Clicks, keys and trigger lines are never dropped by the viewer's rate limit (only cursor, scroll and raw reports are thinned).
+
+### Fixed
+
+- **Input viewer** — a key turned into a mouse button showed raw data instead of the action name.
+
 ## [2.1.0] — 2026-12-01
 
 ### Added

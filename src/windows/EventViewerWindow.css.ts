@@ -53,6 +53,12 @@ export const summary = style({
   wordBreak: "break-word",
 });
 
+/** Marks a trigger line (vs. raw input lines). */
+export const triggerScope = style({
+  color: "var(--probe-trigger)",
+  fontWeight: 600,
+});
+
 export const device = style({
   maxWidth: "14rem",
   overflow: "hidden",

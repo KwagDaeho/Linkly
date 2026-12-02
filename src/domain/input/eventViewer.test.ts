@@ -44,6 +44,12 @@ describe("eventViewerChannels", () => {
       ),
     ).toEqual(["mouse"]);
   });
+
+  it("keeps a remapped keyboard key's physical edge in the keyboard viewer", () => {
+    expect(
+      eventViewerChannels(line({ kind: "keyDown", summary: "key N down", source: "hid" })),
+    ).toEqual(["keyboard"]);
+  });
 });
 
 describe("formatEventRowText", () => {

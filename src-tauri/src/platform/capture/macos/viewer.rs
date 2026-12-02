@@ -68,6 +68,11 @@ pub(crate) fn emit_viewer_event(etype: u32, event: CGEventRef) {
             let code =
                 unsafe { CGEventGetIntegerValueField(event, KEYBOARD_EVENT_KEYCODE) } as u16;
             let name = key_display_name(code);
+            // Stand-in proxy keys are internal: the flow line shows the physical key and
+            // what it became.
+            if crate::platform::keyboards::is_proxy_key(&name) {
+                return;
+            }
             let phase = if etype == KEY_DOWN { "down" } else { "up" };
             let kind = if etype == KEY_DOWN {
                 "keyDown".to_string()
@@ -179,6 +184,9 @@ pub(crate) fn emit_viewer_event(etype: u32, event: CGEventRef) {
         } else {
             source_kind.map(|k| (k, Instant::now()))
         },
+        os_keycode: (!own && matches!(etype, KEY_DOWN | KEY_UP | FLAGS_CHANGED)).then(|| {
+            unsafe { CGEventGetIntegerValueField(event, KEYBOARD_EVENT_KEYCODE) as u16 }
+        }),
     };
     input_monitor::publish(line);
 }

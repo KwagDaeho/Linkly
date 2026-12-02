@@ -84,6 +84,15 @@ pub fn device_int(device: IOHIDDeviceRef, key: &str) -> Option<i64> {
     device_property(device, key)?.downcast::<CFNumber>()?.to_i64()
 }
 
+/// Boolean property (`CFBoolean`, or a number where non-zero is true).
+pub fn device_bool(device: IOHIDDeviceRef, key: &str) -> Option<bool> {
+    let value = device_property(device, key)?;
+    value
+        .downcast::<core_foundation::boolean::CFBoolean>()
+        .map(bool::from)
+        .or_else(|| value.downcast::<CFNumber>()?.to_i64().map(|n| n != 0))
+}
+
 pub fn device_string(device: IOHIDDeviceRef, key: &str) -> Option<String> {
     device_property(device, key)?
         .downcast::<CFString>()

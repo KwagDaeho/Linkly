@@ -13,15 +13,26 @@ const uiAction = (action: Action): Action =>
     ? { ...action, button: normalizeMouseButton(action.button) }
     : action;
 
-/** `P (키보드 L) → 더블클릭`, `제스쳐 → 복사`, `… (길게)` */
-export const formatLinkRow = (link: InputEventLink, lang: Lang): string => {
+/** `[트리거 - 공통]` / `[트리거 - 키보드 L]` and `[Fn1] → [더블클릭]`, shown in two colors. */
+export const formatLinkParts = (
+  link: InputEventLink,
+  lang: Lang,
+): { scope: string; flow: string } => {
   const i18n = t(lang);
   const trigger = link.gesture || link.trigger === null
     ? i18n.gestureShape
     : formatActivator(link.trigger, lang);
   const action = describeAction(uiAction(link.action), lang);
   const suffix = link.longPress ? ` (${i18n.viewerLongPress})` : "";
-  return `${trigger} → ${action}${suffix}`;
+  return {
+    scope: `[${i18n.viewerTrigger} - ${link.scope ?? i18n.triggerScopeCommon}]`,
+    flow: `[${trigger}] → [${action}]${suffix}`,
+  };
+};
+
+export const formatLinkRow = (link: InputEventLink, lang: Lang): string => {
+  const { scope, flow } = formatLinkParts(link, lang);
+  return `${scope} ${flow}`;
 };
 
 /** One viewer row: trigger → action lines, trackball buttons, then the generic format. */

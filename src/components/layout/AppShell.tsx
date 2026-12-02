@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { EditorHost } from "@/components/editors";
+import { MultiKeyboardPrompt } from "@/components/info";
 import { AppHeader, BootScreen, OverlayScrollbar } from "@/components/layout";
 import { TabBar } from "./TabBar";
 import { PausedBanner } from "./PausedBanner";
@@ -44,6 +45,7 @@ export const AppShell = () => {
         />
 
         <EditorHost />
+        <MultiKeyboardPrompt />
       </main>
     </TriggerScopeProvider>
   );

@@ -19,16 +19,16 @@ static EMIT_TX: LazyLock<std::sync::mpsc::SyncSender<InputEventLine>> = LazyLock
         .name("input-event-emit".into())
         .spawn(move || {
             while let Ok(mut line) = rx.recv() {
+                // Thin out only continuous streams; a key, button or link line is
+                // never dropped (a click right after cursor motion used to vanish).
                 let now_ms = crate::clock::unix_ms();
-                if !throttle_ms(
-                    &LAST_UI_EMIT_MS,
-                    now_ms,
-                    UI_EMIT_MIN_INTERVAL_MS,
-                ) {
+                if is_continuous(&line)
+                    && !throttle_ms(&LAST_UI_EMIT_MS, now_ms, UI_EMIT_MIN_INTERVAL_MS)
+                {
                     continue;
                 }
                 resolve_device(&mut line);
-                if is_trackball_os_button(&line) {
+                if is_trackball_os_button(&line) || is_remap_output(&line) {
                     continue;
                 }
                 app_bus::emit("input-event", line);
@@ -77,6 +77,9 @@ pub struct InputEventLine {
     /// Resolved into `device` off the event tap thread.
     #[serde(skip)]
     pub device_hint: Option<(SourceKind, Instant)>,
+    /// macOS key code of an OS key/modifier line (hides keys a device remap produced).
+    #[serde(skip)]
+    pub os_keycode: Option<u16>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -87,6 +90,8 @@ pub struct LinkInfo {
     pub gesture: bool,
     pub action: crate::domain::profile::Action,
     pub long_press: bool,
+    /// Device whose own trigger fired; `None` = a common trigger.
+    pub scope: Option<String>,
 }
 
 /// The HID callback may land just after the CGEvent: give it a moment.
@@ -183,6 +188,7 @@ pub fn publish_link(summary: String, link: LinkInfo, device: Option<String>) {
         device,
         link: Some(link),
         device_hint: None,
+        os_keycode: None,
     });
 }
 
@@ -205,6 +211,27 @@ pub fn publish_raw_button(device: &str, bit: u16, down: bool) {
         device: Some(device.to_string()),
         link: None,
         device_hint: None,
+        os_keycode: None,
+    });
+}
+
+/// Physical key edge on a keyboard whose key Linkly remaps below the event tap: the
+/// OS only sees the result, so the viewer shows the real key here (Down → trigger → Up).
+pub fn publish_physical_key(device: String, name: &str, down: bool) {
+    if !enabled() {
+        return;
+    }
+    let summary = format!("key {name} {}", if down { "down" } else { "up" });
+    publish(InputEventLine {
+        ts_ms: crate::clock::unix_ms(),
+        source: "hid",
+        kind: if down { "keyDown" } else { "keyUp" }.into(),
+        summary: summary.clone(),
+        detail: summary,
+        device: Some(device),
+        link: None,
+        device_hint: None,
+        os_keycode: None,
     });
 }
 
@@ -223,6 +250,7 @@ pub fn publish_device_button(id: crate::domain::device::ButtonId, down: bool) {
         device: catalog_device_label(),
         link: None,
         device_hint: None,
+        os_keycode: None,
     });
 }
 
@@ -255,6 +283,7 @@ pub fn on_hid_report(report: &LastReport) {
             device: CATALOG_LABEL.lock().clone(),
             link: None,
             device_hint: None,
+            os_keycode: None,
         });
         return;
     }
@@ -292,11 +321,27 @@ pub fn on_hid_report(report: &LastReport) {
         device: CATALOG_LABEL.lock().clone(),
         link: None,
         device_hint: None,
+        os_keycode: None,
     });
 }
 
 /// The trackball's own button lines come from HID (`deviceButton*`); its OS copies
 /// would show every press twice.
+/// Cursor motion, scroll and raw HID reports arrive in bursts.
+fn is_continuous(line: &InputEventLine) -> bool {
+    matches!(
+        line.kind.as_str(),
+        "mouseMoved" | "scrollWheel" | "hidVendor" | "hidReport"
+    )
+}
+
+/// The OS copy of a key a device remap produced: the trigger line already shows it.
+fn is_remap_output(line: &InputEventLine) -> bool {
+    line.os_keycode.is_some_and(|code| {
+        crate::platform::keyboards::is_remap_output(code, line.device.as_deref())
+    })
+}
+
 fn is_trackball_os_button(line: &InputEventLine) -> bool {
     matches!(line.kind.as_str(), "mouseDown" | "mouseUp")
         && line.device.is_some()

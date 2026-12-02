@@ -58,3 +58,14 @@ export const permRestarting = style({
   color: "var(--ink)",
   fontSize: "0.9rem",
 });
+
+/** Second line under a row name (what to do in System Settings). */
+export const permHint = style({
+  display: "block",
+  marginTop: 2,
+  color: "var(--muted)",
+  fontSize: "0.8rem",
+  fontWeight: 500,
+  wordBreak: "keep-all",
+  overflowWrap: "anywhere",
+});

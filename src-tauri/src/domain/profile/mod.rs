@@ -16,7 +16,7 @@ pub use ball_scroll::BallScrollSettings;
 pub use binding::ButtonBinding;
 pub use gesture::{GesturePoint, GestureSettings};
 pub use effective::{
-    effective_button_mappings, effective_custom_mappings, effective_long_press_ms,
+    device_scoped_activators, effective_button_mappings, effective_custom_mappings, effective_long_press_ms,
 };
 pub use model::Profile;
 pub use pointer::PointerSettings;

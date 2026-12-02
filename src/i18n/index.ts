@@ -10,5 +10,5 @@ export { buildComboErrorMessage } from "./format/combo";
 export { formatMacroStepLabel } from "./format/macro";
 export { formatMappingEntryCount } from "./format/count";
 export { fillTemplate } from "./format/template";
-export { formatLinkRow, formatViewerRow } from "./format/eventViewerRow";
+export { formatLinkParts, formatLinkRow, formatViewerRow } from "./format/eventViewerRow";
 export { formatActivatorConflict } from "./format/activatorConflict";

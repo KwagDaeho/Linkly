@@ -19,4 +19,6 @@ export type InputEventLink = {
   gesture: boolean;
   action: Action;
   longPress: boolean;
+  /** Device whose own trigger fired; `null`/absent = a common trigger. */
+  scope?: string | null;
 };

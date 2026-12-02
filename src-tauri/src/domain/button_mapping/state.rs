@@ -13,6 +13,14 @@ use crate::domain::remap;
 static ENTRIES: LazyLock<Mutex<Vec<ButtonMappingEntry>>> =
     LazyLock::new(|| Mutex::new(Vec::new()));
 
+/// Inputs bound by the trigger device's own rows (not the common ones).
+static DEVICE_SCOPED: LazyLock<Mutex<Vec<Activator>>> = LazyLock::new(|| Mutex::new(Vec::new()));
+
+/// The live row for this input is the trigger device's own row.
+pub fn is_device_scoped(activator: &Activator) -> bool {
+    DEVICE_SCOPED.lock().iter().any(|a| a.same_as(activator))
+}
+
 /// HID worker is mid–button-mapping press (until release edge).
 static CATALOG_BUTTONS_HELD: LazyLock<Mutex<HashSet<ButtonId>>> =
     LazyLock::new(|| Mutex::new(HashSet::new()));
@@ -52,6 +60,11 @@ pub fn sync_from_profile(
     profile: &Profile,
     trigger_device: Option<DeviceIdentityKey>,
 ) -> bool {
+    *DEVICE_SCOPED.lock() = if profile.enabled {
+        crate::domain::profile::device_scoped_activators(profile, trigger_device)
+    } else {
+        Vec::new()
+    };
     let next = if profile.enabled {
         effective_button_mappings(profile, trigger_device)
             .into_iter()

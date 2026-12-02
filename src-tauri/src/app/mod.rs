@@ -32,10 +32,46 @@ fn install_panic_hook() {
     }));
 }
 
+/// Past this size the log starts over at the next launch.
+const LOG_MAX_BYTES: u64 = 4 * 1024 * 1024;
+
+/// `RUST_LOG` set → stderr as before. Otherwise info and up are appended to
+/// `~/Library/Logs/<app>/linkly.log`. Appending (not truncating) keeps the running
+/// instance's lines when a second launch at login exits on the instance lock.
+fn init_logger() {
+    if std::env::var_os("RUST_LOG").is_some() {
+        let _ = env_logger::try_init();
+        return;
+    }
+    let file = dirs::home_dir()
+        .map(|home| home.join(format!("Library/Logs/{APP_LOG_DIR_NAME}")))
+        .and_then(|dir| {
+            std::fs::create_dir_all(&dir).ok()?;
+            let path = dir.join("linkly.log");
+            let full = std::fs::metadata(&path).is_ok_and(|m| m.len() > LOG_MAX_BYTES);
+            let mut file = std::fs::OpenOptions::new()
+                .create(true)
+                .append(!full)
+                .write(true)
+                .truncate(full)
+                .open(path)
+                .ok()?;
+            let _ = writeln!(file, "---- launch (pid {}) ----", std::process::id());
+            Some(file)
+        });
+    let mut builder = env_logger::Builder::new();
+    builder.filter_level(log::LevelFilter::Info);
+    builder.format_timestamp_millis();
+    if let Some(file) = file {
+        builder.target(env_logger::Target::Pipe(Box::new(file)));
+    }
+    let _ = builder.try_init();
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     install_panic_hook();
-    let _ = env_logger::try_init();
+    init_logger();
 
     let relaunch = std::env::args().any(|arg| arg == crate::constants::RELAUNCH_ARG);
     let instance_lock = match instance_lock::acquire_instance_lock(relaunch) {
@@ -105,6 +141,10 @@ pub fn run() {
             commands::set_key_remap_capture,
             commands::autostart_is_enabled,
             commands::set_autostart_enabled,
+            commands::hid_helper_status,
+            commands::hid_helper_install,
+            commands::hid_helper_uninstall,
+            commands::open_driver_extension_settings,
         ])
         .setup(|app| setup::setup_app(app))
         .on_window_event(|window, event| match event {

@@ -14,6 +14,7 @@ import type {
   PermissionKind,
   PermissionStatus,
   Profile,
+  HidHelperStatus,
 } from "@/types";
 export const getProfile = async (): Promise<Profile> => {
   return invoke<Profile>("get_profile");
@@ -76,6 +77,19 @@ export const autostartIsEnabled = async (): Promise<boolean> => {
 };
 export const autostartSet = async (on: boolean): Promise<boolean> => {
   return invoke<boolean>("set_autostart_enabled", { enabled: on });
+};
+export const hidHelperStatus = async (): Promise<HidHelperStatus> => {
+  return invoke<HidHelperStatus>("hid_helper_status");
+};
+/** Downloads the driver if needed and installs the helper (administrator prompt). */
+export const hidHelperInstall = async (): Promise<HidHelperStatus> => {
+  return invoke<HidHelperStatus>("hid_helper_install");
+};
+export const hidHelperUninstall = async (): Promise<HidHelperStatus> => {
+  return invoke<HidHelperStatus>("hid_helper_uninstall");
+};
+export const openDriverExtensionSettings = async (): Promise<void> => {
+  await invoke("open_driver_extension_settings");
 };
 export const syncNativeAccent = async (rgb: number): Promise<void> => {
   await invoke("set_accent_color", { rgb });

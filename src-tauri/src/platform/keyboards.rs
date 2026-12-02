@@ -42,6 +42,12 @@ mod stub {
     pub fn proxy_alias(_name: &str) -> Option<crate::domain::profile::Activator> {
         None
     }
+    pub fn is_proxy_key(_name: &str) -> bool {
+        false
+    }
+    pub fn is_remap_output(_code: u16, _device: Option<&str>) -> bool {
+        false
+    }
     pub fn proxy_origin(_name: &str) -> Option<(String, String)> {
         None
     }
@@ -58,6 +64,16 @@ mod stub {
     }
     pub fn merge_needed() -> bool {
         false
+    }
+    pub fn helper_targets() -> (
+        Vec<KeyboardInfo>,
+        std::collections::HashMap<String, Vec<(u64, u64)>>,
+    ) {
+        (Vec::new(), Default::default())
+    }
+    pub fn on_helper_key(_device_key: &str, _page: u32, _usage: u32, _down: bool) {}
+    pub fn external_keyboard_count() -> usize {
+        0
     }
 }
 #[cfg(not(target_os = "macos"))]
@@ -96,11 +112,14 @@ mod imp {
     /// IOHIDDeviceRef (as usize) → keyboard; one keyboard may expose several interfaces.
     static KEYBOARDS: LazyLock<Mutex<HashMap<usize, KeyboardInfo>>> =
         LazyLock::new(|| Mutex::new(HashMap::new()));
+    /// Interfaces of built-in keyboards (the HID helper leaves those to macOS).
+    static BUILT_IN: LazyLock<Mutex<std::collections::HashSet<usize>>> =
+        LazyLock::new(|| Mutex::new(std::collections::HashSet::new()));
     /// device key → pairs last written with `hidutil` (absent = untouched by Linkly).
     static APPLIED: LazyLock<Mutex<HashMap<String, Vec<(u64, u64)>>>> =
         LazyLock::new(|| Mutex::new(HashMap::new()));
     static CAPTURE_ARMED: AtomicBool = AtomicBool::new(false);
-    /// IOHIDDeviceRef → held modifier bits (bit n = usage 0xE0 + n), after remaps.
+    /// Keyboard slot (IOHIDDeviceRef, or a helper keyboard id) → held modifier bits (bit n = usage 0xE0 + n), after remaps.
     static HELD_MODS: LazyLock<Mutex<HashMap<usize, u8>>> =
         LazyLock::new(|| Mutex::new(HashMap::new()));
     static HELD_BITS: AtomicU8 = AtomicU8::new(0);
@@ -143,6 +162,7 @@ mod imp {
 
     /// Recompute per-keyboard remaps from the profile's device triggers.
     pub fn set_profile(profile: &Profile) {
+        crate::platform::hid_helper::set_enabled(profile.enabled);
         let next = if profile.enabled {
             key_remap::plan(
                 profile,
@@ -173,6 +193,11 @@ mod imp {
         PLAN.lock().aliases.get(name).cloned()
     }
 
+    /// A spare F-key Linkly uses as a stand-in for a device trigger (internal detail).
+    pub fn is_proxy_key(name: &str) -> bool {
+        PLAN.lock().origins.contains_key(name)
+    }
+
     /// Physical key and keyboard label a proxy key relays (e.g. `F20` → `P`, "키보드 L").
     pub fn proxy_origin(name: &str) -> Option<(String, String)> {
         let (device_key, key) = PLAN.lock().origins.get(name).cloned()?;
@@ -195,6 +220,40 @@ mod imp {
         }
         list.sort_by(|a, b| a.product_name.cmp(&b.product_name));
         list
+    }
+
+    /// External keyboards connected now. Interfaces of one keyboard count once; two
+    /// keyboards sharing a vendor/product id are told apart by their product name.
+    pub fn external_keyboard_count() -> usize {
+        let built_in = BUILT_IN.lock();
+        let mut seen: Vec<(String, String)> = Vec::new();
+        for (device, info) in KEYBOARDS.lock().iter() {
+            let id = (info.device_key.clone(), info.product_name.clone());
+            if !built_in.contains(device) && !seen.contains(&id) {
+                seen.push(id);
+            }
+        }
+        seen.len()
+    }
+
+    /// Keyboards the HID helper should merge, with the remaps it must apply itself
+    /// (`hidutil` mappings do not reach a seized keyboard).
+    pub fn helper_targets() -> (Vec<KeyboardInfo>, HashMap<String, Vec<(u64, u64)>>) {
+        (connected_keyboards(), PLAN.lock().pairs.clone())
+    }
+
+    /// Physical key edge reported by the HID helper (the keyboard is seized, so this
+    /// process's own IOHID callbacks see nothing from it).
+    pub fn on_helper_key(device_key: &str, page: u32, usage: u32, down: bool) {
+        if page != KEYBOARD_PAGE || !(0x04..=0xE7).contains(&usage) {
+            return;
+        }
+        let Some(info) = connected_keyboards().into_iter().find(|k| k.device_key == device_key) else {
+            return;
+        };
+        // Stable per-keyboard slot for held-modifier tracking (no IOHIDDeviceRef here).
+        let slot = 0x8000_0000usize | (usize::from(info.vendor_id) << 16) | usize::from(info.product_id);
+        handle_key(slot, info, usage, down);
     }
 
     /// Arm (or cancel) a one-shot capture of the next key pressed on `device_key`
@@ -253,6 +312,7 @@ mod imp {
             })
             .collect();
         let set = format!(r#"{{"UserKeyMapping":[{}]}}"#, entries.join(","));
+        let started = std::time::Instant::now();
         match Command::new("/usr/bin/hidutil")
             .args(["property", "--matching", &matching, "--set", &set])
             .stdout(Stdio::null())
@@ -260,7 +320,11 @@ mod imp {
             .status()
         {
             Ok(status) if status.success() => {
-                log::info!("key remap: {device_key} ← {} pair(s)", pairs.len());
+                log::info!(
+                    "key remap: {device_key} ← {} pair(s) ({} ms)",
+                    pairs.len(),
+                    started.elapsed().as_millis()
+                );
                 true
             }
             Ok(status) => {
@@ -305,6 +369,15 @@ mod imp {
             return;
         };
         let key = info.device_key.clone();
+        let built_in = iohid::device_bool(device, "Built-In").unwrap_or(false);
+        log::info!(
+            "keyboard attached: {key} ({}){}",
+            info.product_name,
+            if built_in { " built-in" } else { "" }
+        );
+        if built_in {
+            BUILT_IN.lock().insert(device as usize);
+        }
         KEYBOARDS.lock().insert(device as usize, info);
         if merge_needed() {
             crate::platform::capture::ensure_watch_tap();
@@ -325,6 +398,7 @@ mod imp {
         if HELD_MODS.lock().remove(&(device as usize)).is_some() {
             publish_held_flags();
         }
+        BUILT_IN.lock().remove(&(device as usize));
         if KEYBOARDS.lock().remove(&(device as usize)).is_some() {
             resync();
         }
@@ -377,14 +451,113 @@ mod imp {
             .unwrap_or(usage)
     }
 
-    fn note_modifier(device: IOHIDDeviceRef, device_key: &str, usage: u32, down: bool) {
+    fn key_name(usage: u32) -> Option<String> {
+        let code = hid_keys::keycode_for_usage(u16::try_from(usage).ok()?)?;
+        Some(crate::platform::capture::activator_name_for_keycode(code))
+    }
+
+    /// Result key code → (keyboard label, released at) for keys a device remap produced.
+    /// The viewer hides their OS copies: the trigger line already says what they became.
+    static REMAP_OUT: LazyLock<Mutex<HashMap<u16, (String, Option<std::time::Instant>)>>> =
+        LazyLock::new(|| Mutex::new(HashMap::new()));
+    /// The OS key-up can reach the viewer a moment after the physical release.
+    const REMAP_OUT_GRACE: Duration = Duration::from_millis(500);
+
+    fn note_remap_output(effective: u32, label: &str, down: bool) {
+        let Some(code) = u16::try_from(effective)
+            .ok()
+            .and_then(hid_keys::keycode_for_usage)
+        else {
+            return;
+        };
+        let mut out = REMAP_OUT.lock();
+        out.retain(|_, (_, up)| up.is_none_or(|at| at.elapsed() < REMAP_OUT_GRACE));
+        if down {
+            out.insert(code, (label.to_string(), None));
+        } else if let Some(entry) = out.get_mut(&code) {
+            entry.1 = Some(std::time::Instant::now());
+        }
+    }
+
+    /// An OS key line (by key code) is the output of a remapped key on `device`.
+    pub fn is_remap_output(code: u16, device: Option<&str>) -> bool {
+        REMAP_OUT.lock().get(&code).is_some_and(|(label, up)| {
+            device.is_none_or(|d| d == label)
+                && up.is_none_or(|at| at.elapsed() < REMAP_OUT_GRACE)
+        })
+    }
+
+    /// Event viewer for a key a device trigger remaps below the event tap: the physical
+    /// key's Down, the trigger line, then its Up (the OS alone sees only the result).
+    fn announce_physical(label: &str, usage: u32, effective: u32, down: bool) {
+        use crate::platform::input_monitor;
+        if !input_monitor::enabled() {
+            return;
+        }
+        let Some(from) = key_name(usage) else {
+            return;
+        };
+        input_monitor::publish_physical_key(label.to_string(), &from, down);
+        if down {
+            announce_remap(label, from, effective);
+        }
+    }
+
+    /// Trigger line for a remap done by `hidutil`. Proxy keys with a hidden trigger row
+    /// are announced when that row fires (`link_event`), so they are skipped here.
+    fn announce_remap(label: &str, from: String, effective: u32) {
+        use crate::domain::profile::{Action, Activator};
+        use crate::platform::input_monitor;
+        let action = if effective == 0 {
+            Action::Disabled
+        } else {
+            let Some(to) = key_name(effective) else {
+                return;
+            };
+            let plan = PLAN.lock();
+            if plan.origins.contains_key(&to) {
+                // Plain "key → mouse button" proxies never fire their row: show its action.
+                if !plan.aliases.contains_key(&to) {
+                    return;
+                }
+                let row = plan.proxy_rows.iter().find(|row| {
+                    matches!(&row.activator, Some(Activator::Key { name }) if *name == to)
+                });
+                match row {
+                    Some(row) => row.binding.click.clone(),
+                    None => return,
+                }
+            } else {
+                Action::KeyStroke { keys: vec![to] }
+            }
+        };
+        let trigger = Activator::Key { name: from };
+        let summary = format!(
+            "link · {} → {}",
+            input_monitor::activator_label(&trigger),
+            crate::domain::link_event::format_action(&action)
+        );
+        input_monitor::publish_link(
+            summary,
+            input_monitor::LinkInfo {
+                trigger: Some(trigger),
+                gesture: false,
+                action,
+                long_press: false,
+                scope: Some(label.to_string()),
+            },
+            Some(label.to_string()),
+        );
+    }
+
+    fn note_modifier(slot: usize, device_key: &str, usage: u32, down: bool) {
         let effective = effective_usage(device_key, usage);
         if !(0xE0..=0xE7).contains(&effective) {
             return;
         }
         let bit = 1u8 << (effective - 0xE0);
         let mut held = HELD_MODS.lock();
-        let entry = held.entry(device as usize).or_insert(0);
+        let entry = held.entry(slot).or_insert(0);
         if down {
             *entry |= bit;
         } else {
@@ -409,16 +582,31 @@ mod imp {
         let Some(info) = KEYBOARDS.lock().get(&(device as usize)).cloned() else {
             return;
         };
+        handle_key(device as usize, info, usage, down);
+    }
+
+    /// Viewer source, held modifiers and key capture for one physical key edge.
+    /// `slot` identifies the keyboard interface for held-modifier tracking.
+    fn handle_key(slot: usize, info: KeyboardInfo, usage: u32, down: bool) {
         let device_key = info.device_key;
+        let label = crate::platform::input_sources::label_for(
+            info.vendor_id,
+            info.product_id,
+            &info.product_name,
+        );
+        let effective = effective_usage(&device_key, usage);
+        if effective != usage {
+            // Before `note`: the viewer resolves the OS line's device from that note.
+            note_remap_output(effective, &label, down);
+        }
         crate::platform::input_sources::note(
             crate::platform::input_sources::SourceKind::Key,
-            crate::platform::input_sources::label_for(
-                info.vendor_id,
-                info.product_id,
-                &info.product_name,
-            ),
+            label.clone(),
         );
-        note_modifier(device, &device_key, usage, down);
+        if effective != usage {
+            announce_physical(&label, usage, effective, down);
+        }
+        note_modifier(slot, &device_key, usage, down);
         if !down || !CAPTURE_ARMED.load(Ordering::SeqCst) {
             return;
         }

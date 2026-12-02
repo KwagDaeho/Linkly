@@ -26,8 +26,25 @@ describe("formatViewerRow", () => {
       }),
       "ko",
     );
-    expect(text).toContain("→");
-    expect(text.startsWith("→")).toBe(false);
+    expect(text.startsWith("[트리거 - 공통] [")).toBe(true);
+    expect(text).toContain("] → [");
+  });
+
+  it("names the device for a device's own trigger", () => {
+    const text = formatViewerRow(
+      line({
+        link: {
+          trigger: { type: "key", name: "6" },
+          gesture: false,
+          action: { type: "key_stroke", keys: ["Button27"] },
+          longPress: false,
+          scope: "키보드 L",
+        },
+      }),
+      "ko",
+    );
+    expect(text.startsWith("[트리거 - 키보드 L] [")).toBe(true);
+    expect(text).not.toContain("{");
   });
 
   it("names gestures and long presses", () => {
@@ -37,7 +54,7 @@ describe("formatViewerRow", () => {
       }),
       "ko",
     );
-    expect(text.startsWith("제스쳐 → ")).toBe(true);
+    expect(text).toContain("[제스쳐] → [");
     expect(text).toContain("길게 누름");
   });
 

@@ -10,6 +10,22 @@ export type PermissionStatus = {
   ready: boolean;
 };
 
+/** Root HID helper + virtual keyboard driver (password-field keyboard merging). */
+export type HidHelperStatus = {
+  bundled: boolean;
+  driverInstalled: boolean;
+  driverActivated: boolean;
+  helperInstalled: boolean;
+  connected: boolean;
+  accessGranted: boolean;
+  keyboardReady: boolean;
+  /** Device keys (`vid-pid`) the helper has seized / could not seize. */
+  grabbed: string[];
+  denied: string[];
+  /** External keyboards connected now (merging needs two or more). */
+  keyboardCount: number;
+};
+
 export type ActionSlot = "click" | "long_press";
 
 /** Chord-hold capture UX: start button → recognizing → 1s confirmed. */

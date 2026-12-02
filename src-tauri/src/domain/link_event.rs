@@ -20,13 +20,25 @@ pub fn announce(input: &Activator, action: &Action, inject_id: ButtonId, phase: 
     }
     let long_press = matches!(phase, LinkPhase::LongPress);
     // Device triggers fire through a stand-in proxy key: show the physical key instead.
-    let (trigger, device) = match input {
+    let (trigger, device, scope) = match input {
         Activator::Key { name } => match crate::platform::keyboards::proxy_origin(name) {
-            Some((key, keyboard)) => (Activator::Key { name: key }, Some(keyboard)),
-            None => (input.clone(), None),
+            Some((key, keyboard)) => {
+                (Activator::Key { name: key }, Some(keyboard.clone()), Some(keyboard))
+            }
+            None => (input.clone(), None, None),
         },
-        Activator::Device { .. } => (input.clone(), input_monitor::catalog_device_label()),
-        _ => (input.clone(), None),
+        Activator::Device { .. } | Activator::Mouse { .. } | Activator::RawButton { .. } => {
+            let device = input_monitor::catalog_device_label();
+            let scope = crate::domain::button_mapping::is_device_scoped(input)
+                .then(|| device.clone())
+                .flatten();
+            let device = if matches!(input, Activator::Mouse { .. }) {
+                None
+            } else {
+                device
+            };
+            (input.clone(), device, scope)
+        }
     };
     let summary = format!(
         "link · {} → {}{}",
@@ -41,6 +53,7 @@ pub fn announce(input: &Activator, action: &Action, inject_id: ButtonId, phase: 
             gesture: false,
             action: action.clone(),
             long_press,
+            scope,
         },
         device,
     );
@@ -58,6 +71,7 @@ pub fn announce_gesture(action: &Action) {
             gesture: true,
             action: action.clone(),
             long_press: false,
+            scope: None,
         },
         None,
     );

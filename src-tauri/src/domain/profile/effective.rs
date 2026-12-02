@@ -32,16 +32,34 @@ pub fn effective_button_mappings(
     rows
 }
 
+/// The trigger device's own rows, when its individual triggers are on.
+fn device_rows(
+    profile: &Profile,
+    trigger_device: Option<DeviceIdentityKey>,
+) -> Option<&Vec<ButtonMappingEntry>> {
+    trigger_device
+        .filter(|k| individual_link_enabled(profile, *k))
+        .and_then(|key| override_bundle(profile, key))
+        .and_then(|bundle| bundle.button_mappings.as_ref())
+}
+
+/// Inputs bound by the trigger device's own rows (the viewer labels those triggers
+/// with the device instead of "common").
+pub fn device_scoped_activators(
+    profile: &Profile,
+    trigger_device: Option<DeviceIdentityKey>,
+) -> Vec<super::Activator> {
+    device_rows(profile, trigger_device)
+        .map(|rows| rows.iter().filter_map(|row| row.activator.clone()).collect())
+        .unwrap_or_default()
+}
+
 /// Device rows win over common rows bound to the same input; other common rows stay.
 fn scoped_button_mappings(
     profile: &Profile,
     trigger_device: Option<DeviceIdentityKey>,
 ) -> Vec<ButtonMappingEntry> {
-    let device_rows = trigger_device
-        .filter(|k| individual_link_enabled(profile, *k))
-        .and_then(|key| override_bundle(profile, key))
-        .and_then(|bundle| bundle.button_mappings.as_ref());
-    let Some(device_rows) = device_rows else {
+    let Some(device_rows) = device_rows(profile, trigger_device) else {
         return profile.button_mappings.clone();
     };
     let mut rows: Vec<ButtonMappingEntry> = profile

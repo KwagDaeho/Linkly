@@ -3,6 +3,7 @@ import {
   EventViewerLauncher,
   GeneralSettings,
   PermissionPanel,
+  MultiKeyboardPanel,
 } from "@/components/info";
 import { StaticSection } from "@/components/ui";
 import { usePrefs, useSession } from "@/hooks";
@@ -20,6 +21,7 @@ export const SystemTab = () => {
       )}
       <StaticSection title={i18n.sectionGeneral}>
         <GeneralSettings />
+        <MultiKeyboardPanel />
       </StaticSection>
       <StaticSection title={i18n.eventViewer}>
         <EventViewerLauncher />

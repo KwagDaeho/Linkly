@@ -21,17 +21,41 @@ use super::super::emit::{
 use super::super::session;
 use super::super::types::{ActivatorCapture, ComboTriggerCapture};
 
+/// Callbacks slower than this are logged (macOS disables a tap that stalls input).
+const SLOW_CALLBACK: std::time::Duration = std::time::Duration::from_millis(10);
+
 pub(crate) unsafe extern "C" fn tap_callback(
+    proxy: CGEventTapProxy,
+    etype: u32,
+    event: CGEventRef,
+    user: *mut c_void,
+) -> CGEventRef {
+    if etype == 0xFFFF_FFFE || etype == 0xFFFF_FFFF {
+        let reason = if etype == 0xFFFF_FFFE { "timeout" } else { "user input" };
+        log::warn!("key-capture tap disabled by {reason} — re-enabling");
+        super::reenable_key_capture_tap();
+        return event;
+    }
+    let started = std::time::Instant::now();
+    let result = unsafe { handle_event(proxy, etype, event, user) };
+    let elapsed = started.elapsed();
+    if elapsed >= SLOW_CALLBACK {
+        log::warn!(
+            "slow key-capture tap callback: {} ms (event type {etype}, swallowed {})",
+            elapsed.as_millis(),
+            result.is_null()
+        );
+    }
+    result
+}
+
+unsafe fn handle_event(
     _proxy: CGEventTapProxy,
     etype: u32,
     event: CGEventRef,
     _user: *mut c_void,
 ) -> CGEventRef {
     let _pool = crate::platform::autorelease::Pool::new();
-    if etype == 0xFFFF_FFFE || etype == 0xFFFF_FFFF {
-        super::reenable_key_capture_tap();
-        return event;
-    }
 
     merge_held_modifiers(etype, event);
 

@@ -44,4 +44,5 @@ export const accordionStateId = {
   triggerButtonMapping: "trigger.buttonMapping",
   triggerComboMapping: "trigger.comboMapping",
   triggerGesture: "trigger.gesture",
+  systemMultiKeyboard: "system.multiKeyboard",
 } as const;

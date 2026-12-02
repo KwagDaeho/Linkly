@@ -3,3 +3,8 @@
 
 # Tauri generated schemas (IDE autocomplete)
 /gen/schemas
+
+# HID helper: fetched driver client headers (scripts/fetch-vhid.sh)
+/hidd/third_party/
+/hidd/target/
+/binaries/

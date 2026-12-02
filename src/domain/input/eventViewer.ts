@@ -64,7 +64,8 @@ export const eventViewerChannels = (
   if (isMouseButtonKind(kind) || isMouseSpatialKind(kind)) {
     channels.add("mouse");
   }
-  if (line.source === "hid") {
+  // Raw HID lines are mouse input, except a remapped keyboard key's physical edge.
+  if (line.source === "hid" && !isKeyboardKind(kind)) {
     channels.add("mouse");
   }
   if (line.summary.includes("key ") || line.summary.startsWith("mod ")) {

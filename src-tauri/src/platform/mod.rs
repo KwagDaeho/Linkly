@@ -16,6 +16,7 @@ pub mod lifecycle;
 pub mod login_item;
 pub mod suppress;
 pub mod hid;
+pub mod hid_helper;
 #[cfg(target_os = "macos")]
 pub mod hid_macos;
 pub mod permissions;

@@ -1,7 +1,7 @@
 import { memo, useEffect, useRef, useState } from "react";
 
 import { formatEventTime, type EventViewerChannel } from "@/domain/input/eventViewer";
-import { formatViewerRow } from "@/i18n";
+import { formatLinkParts, formatViewerRow } from "@/i18n";
 import type { ViewerLine } from "@/hooks/useInputEventStream";
 import { useEventViewerWindow } from "@/hooks/useEventViewerWindow";
 import type { Lang } from "@/types";
@@ -11,10 +11,24 @@ import { OverlayScrollArea, overlayScrollAreaStyles } from "@/components/layout/
 
 import * as styles from "./EventViewerWindow.css";
 
+const RowText = ({ line, lang }: { line: ViewerLine; lang: Lang }) => {
+  if (line.link === undefined) {
+    return <>{formatViewerRow(line, lang)}</>;
+  }
+  const { scope, flow } = formatLinkParts(line.link, lang);
+  return (
+    <>
+      <span className={styles.triggerScope}>{scope}</span> {flow}
+    </>
+  );
+};
+
 const EventRow = memo(({ line, lang }: { line: ViewerLine; lang: Lang }) => (
   <div className={styles.row}>
     <span className={styles.time}>{formatEventTime(line.tsMs)}</span>
-    <span className={styles.summary}>{formatViewerRow(line, lang)}</span>
+    <span className={styles.summary}>
+      <RowText line={line} lang={lang} />
+    </span>
     <span className={styles.device} title={line.device}>
       {line.device ?? ""}
     </span>

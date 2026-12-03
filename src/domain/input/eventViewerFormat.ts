@@ -1,3 +1,4 @@
+import { mediaKeyLabel } from "@/domain/keys/mediaKeys";
 import type { Lang } from "@/types";
 import {
   formatGenericModifierWord,
@@ -6,6 +7,10 @@ import {
 
 /** Viewer row labels — plain text in `[ name ] Up/Down` (not chord pill symbols). */
 export const formatViewerInputName = (token: string, lang: Lang): string => {
+  const media = mediaKeyLabel(token, lang);
+  if (media !== null) {
+    return media;
+  }
   const sided = formatSidedModifierWord(token);
   if (sided !== null) {
     return sided;

@@ -53,6 +53,12 @@ describe("eventViewerChannels", () => {
 });
 
 describe("formatEventRowText", () => {
+  it("names the Fn key", () => {
+    expect(
+      formatEventRowText(line({ kind: "flagsChanged", summary: "mod Fn down" }), "en"),
+    ).toBe("[ fn ] Down");
+  });
+
   it("uses bracket Up/Down for keys and side modifiers", () => {
     expect(
       formatEventRowText(

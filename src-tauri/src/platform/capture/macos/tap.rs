@@ -57,6 +57,10 @@ unsafe fn handle_event(
 ) -> CGEventRef {
     let _pool = crate::platform::autorelease::Pool::new();
 
+    if etype == super::keycodes::SYSTEM_DEFINED {
+        return handle_media_key(etype, event);
+    }
+
     merge_held_modifiers(etype, event);
 
     if crate::platform::input_monitor::enabled() {
@@ -161,6 +165,57 @@ unsafe fn handle_event(
     }
 
     handle_watch(etype, event)
+}
+
+/// Media keys (`NX_SYSDEFINED`: an Apple-layout F-row without Fn, volume knobs …) are
+/// triggers like any key, named after what they do (`KeyboardLightUp`, `VolumeUp` …).
+fn handle_media_key(etype: u32, event: CGEventRef) -> CGEventRef {
+    if crate::platform::input_monitor::enabled() {
+        super::viewer::emit_viewer_event(etype, event);
+    }
+    let Some((name, down, repeat)) = super::viewer::system_key(event) else {
+        return event;
+    };
+    if !super::viewer::media_key_is_trigger(name) {
+        return event;
+    }
+    let activator = Activator::Key { name: name.into() };
+    if session::capture_active() {
+        if session::combo_trigger_capture() {
+            if !repeat {
+                if let Some(token) = activator_capture_token(&activator) {
+                    note_capture_token(&token, down);
+                    emit_combo_preview();
+                }
+            }
+            return std::ptr::null_mut();
+        }
+        if session::activator_capture() {
+            if down && !repeat {
+                emit_activator_choice(activator);
+            }
+            return std::ptr::null_mut();
+        }
+        return event;
+    }
+    let consumed = if down {
+        custom_mapping::note_os_down(&activator, repeat);
+        gesture::on_os_down(&activator, repeat)
+            || ball_scroll::on_os_down(&activator, repeat)
+            || custom_mapping::offer_os_trigger(&activator, true)
+            || crate::domain::button_mapping::offer_os_trigger(&activator, true)
+    } else {
+        custom_mapping::note_os_up(&activator, repeat);
+        gesture::on_os_up(&activator, repeat)
+            || ball_scroll::on_os_up(&activator, repeat)
+            || custom_mapping::offer_os_trigger(&activator, false)
+            || crate::domain::button_mapping::offer_os_trigger(&activator, false)
+    };
+    if consumed {
+        std::ptr::null_mut()
+    } else {
+        event
+    }
 }
 
 fn handle_activator_capture(etype: u32, event: CGEventRef) -> CGEventRef {

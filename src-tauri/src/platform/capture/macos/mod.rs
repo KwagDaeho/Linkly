@@ -127,7 +127,8 @@ pub fn ensure_tap_thread() {
                 | mask_bit(MOUSE_MOVED)
                 | mask_bit(LEFT_MOUSE_DRAGGED)
                 | mask_bit(RIGHT_MOUSE_DRAGGED)
-                | mask_bit(OTHER_MOUSE_DRAGGED);
+                | mask_bit(OTHER_MOUSE_DRAGGED)
+                | mask_bit(keycodes::SYSTEM_DEFINED);
             let port = unsafe {
                 CGEventTapCreate(
                     0,

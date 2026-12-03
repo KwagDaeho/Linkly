@@ -4,6 +4,7 @@ import {
   formatGenericModifierIcon,
   formatSidedModifierIcon,
 } from "@/domain/keys/modifierLabel";
+import { mediaKeyLabel } from "@/domain/keys/mediaKeys";
 import { mouseButtonNumberLabel } from "@/domain/profile/mouseButton";
 import { buttonLabel } from "../translate";
 
@@ -36,6 +37,10 @@ export const formatKeyTokenLabel = (token: string, lang: Lang): string => {
   const mouseLabel = formatMouseKeyToken(token, lang);
   if (mouseLabel !== null) {
     return mouseLabel;
+  }
+  const media = mediaKeyLabel(token, lang);
+  if (media !== null) {
+    return media;
   }
   const sided = formatSidedModifierIcon(token);
   if (sided !== null) {

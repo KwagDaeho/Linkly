@@ -30,6 +30,9 @@ extern "C" {
     pub(crate) fn CGEventSetFlags(event: CGEventRef, flags: u64);
 }
 
+/// `NX_SYSDEFINED`: media / brightness / illumination keys (F-row without Fn).
+pub(crate) const SYSTEM_DEFINED: u32 = 14;
+
 pub(crate) fn mask_bit(t: u32) -> CGEventMask {
     1u64 << t
 }

@@ -33,6 +33,68 @@ fn key_display_name(code: u16) -> String {
         .unwrap_or_else(|| key_activator_name(code))
 }
 
+/// `kVK_Function` and `kCGEventFlagMaskSecondaryFn`.
+const FN_KEYCODE: u16 = 0x3F;
+const FLAG_SECONDARY_FN: u64 = 0x0080_0000;
+
+/// `NX_SUBTYPE_AUX_CONTROL_BUTTONS`: data1 = key type << 16 | key state << 8 | repeat.
+const AUX_CONTROL_BUTTONS: i16 = 8;
+
+/// Media key edge of an `NX_SYSDEFINED` event (F-row of an Apple layout without Fn).
+pub(crate) fn system_key(event: CGEventRef) -> Option<(&'static str, bool, bool)> {
+    use cocoa::base::id;
+    use objc::{class, msg_send, sel, sel_impl};
+    let ns: id = unsafe { msg_send![class!(NSEvent), eventWithCGEvent: event] };
+    if ns.is_null() {
+        return None;
+    }
+    let subtype: i16 = unsafe { msg_send![ns, subtype] };
+    if subtype != AUX_CONTROL_BUTTONS {
+        return None;
+    }
+    let data1: isize = unsafe { msg_send![ns, data1] };
+    let key = (data1 >> 16) & 0xFFFF;
+    let state = (data1 >> 8) & 0xFF;
+    let repeat = data1 & 0x1 != 0;
+    let down = match state {
+        0x0A => true,
+        0x0B => false,
+        _ => return None,
+    };
+    // IOKit `NX_KEYTYPE_*`.
+    let name = match key {
+        0 => "VolumeUp",
+        1 => "VolumeDown",
+        2 => "BrightnessUp",
+        3 => "BrightnessDown",
+        4 => "CapsLock",
+        5 => "Help",
+        6 => "Power",
+        7 => "Mute",
+        10 => "NumLock",
+        11 => "ContrastUp",
+        12 => "ContrastDown",
+        13 => "LaunchPanel",
+        14 => "Eject",
+        15 => "VideoMirror",
+        16 => "PlayPause",
+        17 => "NextTrack",
+        18 => "PreviousTrack",
+        19 => "FastForward",
+        20 => "Rewind",
+        21 => "KeyboardLightUp",
+        22 => "KeyboardLightDown",
+        23 => "KeyboardLightToggle",
+        _ => return None,
+    };
+    Some((name, down, repeat))
+}
+
+/// Lock / power / help keys stay out of triggers (shown in the viewer only).
+pub(crate) fn media_key_is_trigger(name: &str) -> bool {
+    !matches!(name, "CapsLock" | "Power" | "Help" | "NumLock")
+}
+
 fn should_emit_cursor(ts_ms: u128) -> bool {
     let now = ts_ms as u64;
     let prev = LAST_CURSOR_EMIT_MS.load(Ordering::Relaxed);
@@ -99,8 +161,13 @@ pub(crate) fn emit_viewer_event(etype: u32, event: CGEventRef) {
             } else {
                 let code =
                     unsafe { CGEventGetIntegerValueField(event, KEYBOARD_EVENT_KEYCODE) } as u16;
-                let name = key_display_name(code);
-                let summary = format!("mod {name}");
+                let summary = if code == FN_KEYCODE {
+                    let flags = unsafe { super::keycodes::CGEventGetFlags(event) };
+                    let phase = if flags & FLAG_SECONDARY_FN != 0 { "down" } else { "up" };
+                    format!("mod Fn {phase}")
+                } else {
+                    format!("mod {}", key_display_name(code))
+                };
                 ("flagsChanged".into(), summary)
             }
         }
@@ -127,6 +194,17 @@ pub(crate) fn emit_viewer_event(etype: u32, event: CGEventRef) {
                 _ => format!("mouse event {phase}"),
             };
             (kind, summary)
+        }
+        super::keycodes::SYSTEM_DEFINED => {
+            let Some((name, down, repeat)) = system_key(event) else {
+                return;
+            };
+            if repeat && down {
+                return;
+            }
+            let phase = if down { "down" } else { "up" };
+            let kind = if down { "keyDown" } else { "keyUp" };
+            (kind.to_string(), format!("key {name} {phase}"))
         }
         MOUSE_MOVED | LEFT_MOUSE_DRAGGED | RIGHT_MOUSE_DRAGGED | OTHER_MOUSE_DRAGGED => {
             if !should_emit_cursor(ts_ms) {
@@ -163,7 +241,9 @@ pub(crate) fn emit_viewer_event(etype: u32, event: CGEventRef) {
     let pid = unsafe { CGEventGetIntegerValueField(event, EVENT_SOURCE_UNIX_PROCESS_ID) };
     let own = pid == i64::from(std::process::id());
     let source_kind = match etype {
-        KEY_DOWN | KEY_UP | FLAGS_CHANGED => Some(SourceKind::Key),
+        KEY_DOWN | KEY_UP | FLAGS_CHANGED | super::keycodes::SYSTEM_DEFINED => {
+            Some(SourceKind::Key)
+        }
         LEFT_DOWN | LEFT_UP | RIGHT_DOWN | RIGHT_UP | OTHER_DOWN | OTHER_UP => {
             Some(SourceKind::Button)
         }

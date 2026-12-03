@@ -4,6 +4,14 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- **Media keys as triggers** — volume, brightness, keyboard light, play / next / previous and other media keys (e.g. an Apple-layout F-row without Fn) show in the input viewer and can be captured as triggers.
+
+### Fixed
+
+- **Input viewer** — the Fn key shows as `fn` instead of `keycode_63`.
+
 ## [2.2.0] — 2026-12-02
 
 ### Added

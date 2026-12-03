@@ -8,6 +8,7 @@ describe("mediaKeyLabel", () => {
   it("names media keys and leaves other keys alone", () => {
     expect(mediaKeyLabel("KeyboardLightUp", "ko")).toBe("키보드 조명 증가");
     expect(mediaKeyLabel("VolumeUp", "en")).toBe("Volume Up");
+    expect(mediaKeyLabel("MissionControl", "ko")).toBe("Mission Control");
     expect(mediaKeyLabel("F5", "ko")).toBeNull();
   });
 

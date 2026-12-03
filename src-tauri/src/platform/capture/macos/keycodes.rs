@@ -121,6 +121,9 @@ pub(crate) fn keycode_name(code: u16) -> Option<&'static str> {
         0x79 => "PageDown",
         0x72 => "Help",
         0x47 => "Clear",
+        // Apple keyboards' F3 / F4 (macOS turns their vendor usages into these keys).
+        0xa0 => "MissionControl",
+        0x83 => "Launchpad",
         0x37 | 0x36 | 0x3a | 0x3d | 0x3b | 0x3e | 0x38 | 0x3c => return None,
         _ => return None,
     })

@@ -117,6 +117,39 @@ mod imp {
                 .collect(),
             remap,
             observe: true,
+            fn_keys_standard: fn_keys_standard(),
+        }
+    }
+
+    /// "Use F1, F2, etc. keys as standard function keys" (System Settings → Keyboard).
+    fn fn_keys_standard() -> bool {
+        use core_foundation::base::TCFType;
+        use core_foundation::number::CFNumber;
+        use core_foundation::string::CFString;
+        use core_foundation::string::CFStringRef;
+        #[link(name = "CoreFoundation", kind = "framework")]
+        extern "C" {
+            static kCFPreferencesAnyApplication: CFStringRef;
+            fn CFPreferencesAppSynchronize(app: CFStringRef) -> u8;
+            fn CFPreferencesCopyAppValue(
+                key: CFStringRef,
+                app: CFStringRef,
+            ) -> core_foundation::base::CFTypeRef;
+        }
+        let key = CFString::new("com.apple.keyboard.fnState");
+        unsafe {
+            CFPreferencesAppSynchronize(kCFPreferencesAnyApplication);
+            let value = CFPreferencesCopyAppValue(
+                key.as_concrete_TypeRef(),
+                kCFPreferencesAnyApplication,
+            );
+            if value.is_null() {
+                return false;
+            }
+            core_foundation::base::CFType::wrap_under_create_rule(value)
+                .downcast::<CFNumber>()
+                .and_then(|n| n.to_i64())
+                .is_some_and(|n| n != 0)
         }
     }
 

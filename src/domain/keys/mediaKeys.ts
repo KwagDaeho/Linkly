@@ -18,6 +18,8 @@ const MEDIA_KEY_LABELS: Record<string, [string, string]> = {
   FastForward: ["빨리 감기", "Fast Forward"],
   Rewind: ["되감기", "Rewind"],
   LaunchPanel: ["Launchpad", "Launchpad"],
+  Launchpad: ["Launchpad", "Launchpad"],
+  MissionControl: ["Mission Control", "Mission Control"],
   Eject: ["꺼내기", "Eject"],
   VideoMirror: ["화면 미러링", "Video Mirror"],
   CapsLock: ["Caps Lock", "Caps Lock"],

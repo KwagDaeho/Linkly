@@ -93,6 +93,7 @@ fn client(args: &[String]) {
         grab,
         remap: Default::default(),
         observe,
+        fn_keys_standard: false,
     });
     let line = serde_json::to_string(&config).unwrap() + "\n";
     stream.write_all(line.as_bytes()).unwrap();

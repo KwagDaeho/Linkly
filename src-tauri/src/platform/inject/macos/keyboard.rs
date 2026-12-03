@@ -127,6 +127,8 @@ fn key_code(name: &str) -> Option<u16> {
         "help" => 0x72,
         "insert" => 0x72,
         "clear" => 0x47,
+        "missioncontrol" => 0xa0,
+        "launchpad" => 0x83,
         "capslock" | "caps_lock" => 0x39,
         "volume_up" | "sound_up" => 0x48,
         "volume_down" | "sound_down" => 0x49,

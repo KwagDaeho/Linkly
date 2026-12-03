@@ -101,4 +101,13 @@ void vhid_post_top_case(const uint16_t* keys, size_t count) {
   post(report);
 }
 
+/// Apple vendor keyboard page (0xFF01): Mission Control 0x10, Launchpad 0x04 …
+void vhid_post_apple_keyboard(const uint16_t* keys, size_t count) {
+  hid_report::apple_vendor_keyboard_input report;
+  for (size_t i = 0; i < count; ++i) {
+    report.keys.insert(keys[i]);
+  }
+  post(report);
+}
+
 } // extern "C"

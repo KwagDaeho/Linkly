@@ -71,6 +71,7 @@ extern "C" {
     pub fn vhid_post_keyboard(modifiers: u8, keys: *const u16, count: usize);
     pub fn vhid_post_consumer(keys: *const u16, count: usize);
     pub fn vhid_post_top_case(keys: *const u16, count: usize);
+    pub fn vhid_post_apple_keyboard(keys: *const u16, count: usize);
 }
 
 /// Send the merged reports to the virtual keyboard.
@@ -83,6 +84,7 @@ pub fn post(reports: &crate::keystate::Reports) {
         vhid_post_keyboard(reports.modifiers, reports.keys.as_ptr(), reports.keys.len());
         vhid_post_consumer(reports.consumer.as_ptr(), reports.consumer.len());
         vhid_post_top_case(reports.top_case.as_ptr(), reports.top_case.len());
+        vhid_post_apple_keyboard(reports.apple_keyboard.as_ptr(), reports.apple_keyboard.len());
     }
 }
 

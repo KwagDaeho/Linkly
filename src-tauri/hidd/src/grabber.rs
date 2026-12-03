@@ -41,6 +41,8 @@ struct Desired {
 static DESIRED: LazyLock<Mutex<Desired>> = LazyLock::new(|| Mutex::new(Desired::default()));
 static DEVICES: LazyLock<Mutex<HashMap<usize, Device>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 static KEYS: LazyLock<Mutex<KeyState>> = LazyLock::new(|| Mutex::new(KeyState::default()));
+static FN_KEYS: LazyLock<Mutex<keystate::FnKeys>> =
+    LazyLock::new(|| Mutex::new(keystate::FnKeys::default()));
 static REMAPS: LazyLock<Mutex<HashMap<DeviceId, Remap>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 static STATUS: LazyLock<Mutex<Status>> = LazyLock::new(|| Mutex::new(Status::default()));
 static OBSERVER: LazyLock<Mutex<Option<Sender<ServerMessage>>>> = LazyLock::new(|| Mutex::new(None));
@@ -197,6 +199,7 @@ extern "C" fn on_remove(_: *mut c_void, _: IOReturn, _: *mut c_void, device: IOH
     if let Some(dev) = DEVICES.lock().remove(&(device as usize)) {
         log::info!("keyboard removed {}", dev.id.key());
     }
+    FN_KEYS.lock().forget(device as u64);
     if let Some(reports) = KEYS.lock().forget(device as u64) {
         ffi::post(&reports);
     }
@@ -236,6 +239,15 @@ extern "C" fn on_value(_: *mut c_void, _: IOReturn, sender: *mut c_void, value: 
     let Some(mapped) = mapped else {
         return;
     };
+    let standard = DESIRED.lock().config.fn_keys_standard;
+    let mapped = FN_KEYS.lock().translate(
+        sender as u64,
+        (page, usage),
+        mapped,
+        down,
+        id.vid == keystate::APPLE_VENDOR_ID,
+        standard,
+    );
     if let Some(reports) = KEYS.lock().edge(sender as u64, mapped, down) {
         if !unsafe { ffi::vhid_keyboard_ready() } {
             log::warn!("key dropped: virtual keyboard not ready ({usage:#x} down={down})");
@@ -314,6 +326,9 @@ fn reconcile() {
         status.denied = unique(devices.values().filter(|d| d.denied).map(|d| d.id));
     }
     let mut keys = KEYS.lock();
+    for &device in &released {
+        FN_KEYS.lock().forget(device);
+    }
     for device in released {
         if let Some(reports) = keys.forget(device) {
             ffi::post(&reports);

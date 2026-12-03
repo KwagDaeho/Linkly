@@ -34,6 +34,10 @@ pub struct Config {
     /// Stream physical key edges back (input viewer / key capture).
     #[serde(default)]
     pub observe: bool,
+    /// The user's "Use F1, F2, etc. keys as standard function keys" (the root helper
+    /// cannot read the user's preferences itself).
+    #[serde(default)]
+    pub fn_keys_standard: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

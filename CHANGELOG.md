@@ -4,18 +4,16 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [2.2.1] — 2026-12-03
+
 ### Fixed
 
 - **Apple-layout F-row with multiple keyboards** — while the helper merges keyboards, F1–F12 on an Apple(-compatible) keyboard work as on macOS again: brightness, Mission Control, Launchpad, keyboard light, media and volume without fn, F-keys with fn (or the reverse when "Use F1, F2, etc. keys as standard function keys" is on).
-- **Input viewer** — Mission Control and Launchpad keys show by name instead of `keycode_160` / `keycode_131`.
+- **Input viewer** — Mission Control and Launchpad keys show by name instead of `keycode_160` / `keycode_131`, and the Fn key as `fn` instead of `keycode_63`.
 
 ### Added
 
 - **Media keys as triggers** — volume, brightness, keyboard light, play / next / previous and other media keys (e.g. an Apple-layout F-row without Fn) show in the input viewer and can be captured as triggers.
-
-### Fixed
-
-- **Input viewer** — the Fn key shows as `fn` instead of `keycode_63`.
 
 ## [2.2.0] — 2026-12-02
 

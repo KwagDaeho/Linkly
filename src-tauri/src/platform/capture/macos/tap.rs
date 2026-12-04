@@ -1,4 +1,5 @@
 use std::ffi::c_void;
+use std::sync::atomic::{AtomicU8, Ordering};
 
 use crate::domain::ball_scroll;
 use crate::domain::custom_mapping;
@@ -62,6 +63,7 @@ unsafe fn handle_event(
     }
 
     merge_held_modifiers(etype, event);
+    strip_trigger_modifiers(etype, event);
 
     if crate::platform::input_monitor::enabled() {
         super::viewer::emit_viewer_event(etype, event);
@@ -384,6 +386,14 @@ fn handle_watch(etype: u32, event: CGEventRef) -> CGEventRef {
                     return std::ptr::null_mut();
                 }
             }
+            let side = hid_modifier_index(
+                unsafe { CGEventGetIntegerValueField(event, KEYBOARD_EVENT_KEYCODE) } as u16,
+            );
+            if !down {
+                if let Some(index) = side {
+                    TRIGGER_MODS_HELD.fetch_and(!(1 << index), Ordering::Relaxed);
+                }
+            }
             if down {
                 custom_mapping::note_os_down(&activator, false);
                 if gesture::on_os_down(&activator, false)
@@ -394,6 +404,9 @@ fn handle_watch(etype: u32, event: CGEventRef) -> CGEventRef {
                 if custom_mapping::offer_os_trigger(&activator, true)
                     || crate::domain::button_mapping::offer_os_trigger(&activator, true)
                 {
+                    if let Some(index) = side {
+                        TRIGGER_MODS_HELD.fetch_or(1 << index, Ordering::Relaxed);
+                    }
                     return std::ptr::null_mut();
                 }
             } else {
@@ -479,6 +492,61 @@ fn merge_held_modifiers(etype: u32, event: CGEventRef) {
     }
 }
 
+/// Sides (HID modifier index bits) whose press a trigger swallowed and that are still held.
+static TRIGGER_MODS_HELD: AtomicU8 = AtomicU8::new(0);
+
+/// Swallowing a modifier's flagsChanged does not clear its bit from the HID system's
+/// flags: later keys would still carry it (Right ⌘ as a trigger + A = ⌘A). Drop it.
+fn strip_trigger_modifiers(etype: u32, event: CGEventRef) {
+    use super::keycodes::{
+        CGEventGetFlags, CGEventSetFlags, LEFT_DOWN, LEFT_UP, OTHER_DOWN, OTHER_UP, RIGHT_DOWN,
+        RIGHT_UP,
+    };
+    let held = TRIGGER_MODS_HELD.load(Ordering::Relaxed);
+    if held == 0
+        || !matches!(
+            etype,
+            KEY_DOWN | KEY_UP | FLAGS_CHANGED | LEFT_DOWN | LEFT_UP | RIGHT_DOWN | RIGHT_UP
+                | OTHER_DOWN | OTHER_UP
+        )
+    {
+        return;
+    }
+    // Linkly's own synthetic events carry exactly the modifiers they mean.
+    const EVENT_SOURCE_UNIX_PROCESS_ID: u32 = 41;
+    let source_pid = unsafe { CGEventGetIntegerValueField(event, EVENT_SOURCE_UNIX_PROCESS_ID) };
+    if source_pid == i64::from(std::process::id()) {
+        return;
+    }
+    let flags = unsafe { CGEventGetFlags(event) };
+    let stripped = strip_sides(flags, held, crate::platform::keyboards::modifier_flag_pair);
+    if stripped != flags {
+        unsafe { CGEventSetFlags(event, stripped) };
+    }
+}
+
+/// Clear each held side's device bit, and its generic bit unless the other side is down.
+fn strip_sides(flags: u64, sides: u8, pair: impl Fn(usize) -> (u64, u64)) -> u64 {
+    let mut out = flags;
+    for index in 0..8usize {
+        if sides & (1 << index) != 0 {
+            out &= !pair(index).1;
+        }
+    }
+    for index in 0..8usize {
+        if sides & (1 << index) == 0 {
+            continue;
+        }
+        let generic = pair(index).0;
+        let other_side_down = (0..8usize)
+            .any(|other| other != index && pair(other).0 == generic && out & pair(other).1 != 0);
+        if !other_side_down {
+            out &= !generic;
+        }
+    }
+    out
+}
+
 /// macOS modifier keycode → HID modifier index (usage 0xE0 + n).
 fn hid_modifier_index(code: u16) -> Option<usize> {
     Some(match code {
@@ -510,5 +578,42 @@ fn proxy_alias(activator: &Activator) -> Option<Activator> {
     match activator {
         Activator::Key { name } => crate::platform::keyboards::proxy_alias(name),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::strip_sides;
+
+    const PAIRS: [(u64, u64); 8] = [
+        (0x0004_0000, 0x0000_0001),
+        (0x0002_0000, 0x0000_0002),
+        (0x0008_0000, 0x0000_0020),
+        (0x0010_0000, 0x0000_0008),
+        (0x0004_0000, 0x0000_2000),
+        (0x0002_0000, 0x0000_0004),
+        (0x0008_0000, 0x0000_0040),
+        (0x0010_0000, 0x0000_0010),
+    ];
+    const RIGHT_CMD: u8 = 1 << 7;
+
+    #[test]
+    fn drops_a_trigger_command() {
+        let pair = |i: usize| PAIRS[i];
+        assert_eq!(strip_sides(0x0010_0010 | 0x100, RIGHT_CMD, pair), 0x100);
+    }
+
+    #[test]
+    fn keeps_the_other_command_side() {
+        let pair = |i: usize| PAIRS[i];
+        let both = 0x0010_0000 | 0x08 | 0x10;
+        assert_eq!(strip_sides(both, RIGHT_CMD, pair), 0x0010_0000 | 0x08);
+    }
+
+    #[test]
+    fn leaves_other_modifiers() {
+        let pair = |i: usize| PAIRS[i];
+        let cmd_shift = 0x0010_0010 | 0x0002_0002;
+        assert_eq!(strip_sides(cmd_shift, RIGHT_CMD, pair), 0x0002_0002);
     }
 }

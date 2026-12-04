@@ -62,6 +62,9 @@ mod stub {
     pub fn modifier_flags_for_keycode_side(_bit_index: usize) -> u64 {
         0
     }
+    pub fn modifier_flag_pair(_bit_index: usize) -> (u64, u64) {
+        (0, 0)
+    }
     pub fn merge_needed() -> bool {
         false
     }
@@ -429,10 +432,13 @@ mod imp {
     ];
 
     pub fn modifier_flags_for_keycode_side(bit_index: usize) -> u64 {
-        MODIFIER_FLAGS
-            .get(bit_index)
-            .map(|(generic, device)| generic | device)
-            .unwrap_or(0)
+        let (generic, device) = modifier_flag_pair(bit_index);
+        generic | device
+    }
+
+    /// (generic, device-dependent) CGEventFlags bits for usage 0xE0 + n.
+    pub fn modifier_flag_pair(bit_index: usize) -> (u64, u64) {
+        MODIFIER_FLAGS.get(bit_index).copied().unwrap_or((0, 0))
     }
 
     fn publish_held_flags() {

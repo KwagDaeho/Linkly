@@ -111,49 +111,11 @@ fn load_symbolic_hotkey(id: u32) -> Option<(u16, u32)> {
     Some((key_code, mods))
 }
 
-fn applescript_modifiers(mod_plist: u32) -> Vec<&'static str> {
-    let mut out = Vec::new();
-    if mod_plist & 131_072 != 0 {
-        out.push("shift down");
-    }
-    if mod_plist & 262_144 != 0 {
-        out.push("control down");
-    }
-    if mod_plist & 524_288 != 0 {
-        out.push("option down");
-    }
-    if mod_plist & 1_048_576 != 0 {
-        out.push("command down");
-    }
-    out
-}
-
-fn run_osascript(script: &str) -> bool {
-    match std::process::Command::new("/usr/bin/osascript")
-        .args(["-e", script])
-        .output()
-    {
-        Ok(out) if out.status.success() => true,
-        Ok(out) => {
-            log::warn!(
-                "input source osascript failed: {}",
-                String::from_utf8_lossy(&out.stderr)
-            );
-            false
-        }
-        Err(err) => {
-            log::warn!("input source osascript spawn failed: {err}");
-            false
-        }
-    }
-}
-
 fn trigger_input_menu_hotkey(next: bool) -> bool {
     let id = if next { HOTKEY_NEXT } else { HOTKEY_PREVIOUS };
     let Some((key_code, mod_plist)) = load_symbolic_hotkey(id) else {
         return false;
     };
-    let mods = applescript_modifiers(mod_plist);
     // The trigger line already shows "input source"; hide the shortcut keys themselves.
     let mut pressed = vec![key_code];
     for (bit, code) in [(131_072, 0x38), (262_144, 0x3b), (524_288, 0x3a), (1_048_576, 0x37)] {
@@ -162,22 +124,8 @@ fn trigger_input_menu_hotkey(next: bool) -> bool {
         }
     }
     crate::platform::input_monitor::hide_key_output(&pressed);
-    let ok = if mods.is_empty() && mod_plist == 0 {
-        run_osascript(&format!(
-            "tell application \"System Events\" to key code {key_code}"
-        ))
-    } else if !mods.is_empty() {
-        run_osascript(&format!(
-            "tell application \"System Events\" to key code {key_code} using {{{}}}",
-            mods.join(", ")
-        ))
-    } else {
-        false
-    };
-    if ok {
-        log::info!("input source: symbolic hotkey {id} (key {key_code}) via System Events");
-        return true;
-    }
+    // Posted directly: an `osascript` → System Events round trip spawns processes
+    // on every switch (typing stalled for about a second after it on another Mac).
     keyboard::tap_key_with_modifier_plist(key_code, mod_plist);
     log::info!("input source: symbolic hotkey {id} (key {key_code}) via CGEvent");
     true

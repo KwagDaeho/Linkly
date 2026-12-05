@@ -4,6 +4,11 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Crash on Caps Lock** — pressing Caps Lock while Linkly's window was focused (with Caps Lock set to switch input sources) crashed the app since 2.2.1.
+- **Input source switching** — Linkly now posts the macOS input-source shortcut itself instead of asking System Events, so a shortcut with modifiers (e.g. ⌃⌥Space) switches without the extra delay.
+
 ## [2.2.2] — 2026-12-05
 
 ### Fixed

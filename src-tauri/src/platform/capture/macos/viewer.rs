@@ -40,19 +40,21 @@ const FLAG_SECONDARY_FN: u64 = 0x0080_0000;
 /// `NX_SUBTYPE_AUX_CONTROL_BUTTONS`: data1 = key type << 16 | key state << 8 | repeat.
 const AUX_CONTROL_BUTTONS: i16 = 8;
 
+/// Undocumented `CGEventField`s of an `NX_SYSDEFINED` event: its subtype and `data1`
+/// (probed on macOS 26: they match `NSEvent.subtype` / `NSEvent.data1`).
+const SYSTEM_EVENT_SUBTYPE: u32 = 99;
+const SYSTEM_EVENT_DATA1: u32 = 149;
+
 /// Media key edge of an `NX_SYSDEFINED` event (F-row of an Apple layout without Fn).
+///
+/// Read straight from the CGEvent: `+[NSEvent eventWithCGEvent:]` runs the Text Input
+/// caps-lock logic, which asserts the main queue and crashed the tap thread on Caps Lock.
 pub(crate) fn system_key(event: CGEventRef) -> Option<(&'static str, bool, bool)> {
-    use cocoa::base::id;
-    use objc::{class, msg_send, sel, sel_impl};
-    let ns: id = unsafe { msg_send![class!(NSEvent), eventWithCGEvent: event] };
-    if ns.is_null() {
+    let subtype = unsafe { CGEventGetIntegerValueField(event, SYSTEM_EVENT_SUBTYPE) };
+    if subtype != i64::from(AUX_CONTROL_BUTTONS) {
         return None;
     }
-    let subtype: i16 = unsafe { msg_send![ns, subtype] };
-    if subtype != AUX_CONTROL_BUTTONS {
-        return None;
-    }
-    let data1: isize = unsafe { msg_send![ns, data1] };
+    let data1 = unsafe { CGEventGetIntegerValueField(event, SYSTEM_EVENT_DATA1) };
     let key = (data1 >> 16) & 0xFFFF;
     let state = (data1 >> 8) & 0xFF;
     let repeat = data1 & 0x1 != 0;

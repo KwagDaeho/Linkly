@@ -267,6 +267,11 @@ pub(super) fn tap_key_with_modifier_plist(key_code: u16, mod_plist: u32) {
     }
     post_key(&src, key_code, true, flags);
     post_key(&src, key_code, false, flags);
+    if !held.is_empty() {
+        // macOS 26 can undo a ⌃Space input switch whose keys are released together
+        // (Apple forums FB24297598); a short gap avoids it.
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
     for (flag, code) in mod_steps.iter().rev() {
         if flags.contains(*flag) {
             held.remove(*flag);

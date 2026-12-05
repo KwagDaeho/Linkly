@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [2.2.2] — 2026-12-05
+
 ### Fixed
 
 - **Modifier keys used as triggers** — a modifier bound as a trigger (e.g. Right ⌘ → next input source) no longer acts as that modifier on keys pressed while it is held: Right ⌘ + A types `a` instead of selecting all.

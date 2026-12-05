@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [2.2.3] — 2026-12-05
+
 ### Fixed
 
 - **Crash on Caps Lock** — pressing Caps Lock while Linkly's window was focused (with Caps Lock set to switch input sources) crashed the app since 2.2.1.

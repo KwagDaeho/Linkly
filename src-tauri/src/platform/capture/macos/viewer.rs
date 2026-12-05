@@ -264,7 +264,7 @@ pub(crate) fn emit_viewer_event(etype: u32, event: CGEventRef) {
         } else {
             source_kind.map(|k| (k, Instant::now()))
         },
-        os_keycode: (!own && matches!(etype, KEY_DOWN | KEY_UP | FLAGS_CHANGED)).then(|| {
+        os_keycode: matches!(etype, KEY_DOWN | KEY_UP | FLAGS_CHANGED).then(|| {
             unsafe { CGEventGetIntegerValueField(event, KEYBOARD_EVENT_KEYCODE) as u16 }
         }),
     };

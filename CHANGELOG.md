@@ -7,6 +7,7 @@ All notable changes to this project are documented here.
 ### Fixed
 
 - **Modifier keys used as triggers** — a modifier bound as a trigger (e.g. Right ⌘ → next input source) no longer acts as that modifier on keys pressed while it is held: Right ⌘ + A types `a` instead of selecting all.
+- **Input viewer** — the macOS input-source shortcut Linkly presses to switch input sources (e.g. F18) no longer shows as extra key rows; the trigger row already names the action.
 
 ## [2.2.1] — 2026-12-03
 

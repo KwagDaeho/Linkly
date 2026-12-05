@@ -154,6 +154,14 @@ fn trigger_input_menu_hotkey(next: bool) -> bool {
         return false;
     };
     let mods = applescript_modifiers(mod_plist);
+    // The trigger line already shows "input source"; hide the shortcut keys themselves.
+    let mut pressed = vec![key_code];
+    for (bit, code) in [(131_072, 0x38), (262_144, 0x3b), (524_288, 0x3a), (1_048_576, 0x37)] {
+        if mod_plist & bit != 0 {
+            pressed.push(code);
+        }
+    }
+    crate::platform::input_monitor::hide_key_output(&pressed);
     let ok = if mods.is_empty() && mod_plist == 0 {
         run_osascript(&format!(
             "tell application \"System Events\" to key code {key_code}"

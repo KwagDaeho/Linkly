@@ -28,7 +28,7 @@ static EMIT_TX: LazyLock<std::sync::mpsc::SyncSender<InputEventLine>> = LazyLock
                     continue;
                 }
                 resolve_device(&mut line);
-                if is_trackball_os_button(&line) || is_remap_output(&line) {
+                if is_trackball_os_button(&line) || is_remap_output(&line) || is_hidden_output(&line) {
                     continue;
                 }
                 app_bus::emit("input-event", line);
@@ -77,7 +77,7 @@ pub struct InputEventLine {
     /// Resolved into `device` off the event tap thread.
     #[serde(skip)]
     pub device_hint: Option<(SourceKind, Instant)>,
-    /// macOS key code of an OS key/modifier line (hides keys a device remap produced).
+    /// macOS key code of an OS key/modifier line (hides remap / action output keys).
     #[serde(skip)]
     pub os_keycode: Option<u16>,
 }
@@ -340,6 +340,36 @@ fn is_remap_output(line: &InputEventLine) -> bool {
     line.os_keycode.is_some_and(|code| {
         crate::platform::keyboards::is_remap_output(code, line.device.as_deref())
     })
+}
+
+/// Keys Linkly presses only as a means to an action (e.g. the macOS input-source
+/// shortcut): the trigger line already names the action. Code → hide until.
+static HIDDEN_OUTPUT: LazyLock<parking_lot::Mutex<Vec<(u16, Instant)>>> =
+    LazyLock::new(|| parking_lot::Mutex::new(Vec::new()));
+
+/// Long enough for an `osascript` → System Events key press to arrive.
+const HIDDEN_OUTPUT_WINDOW: Duration = Duration::from_millis(1500);
+
+/// Hide the next presses of these key codes from the viewer.
+pub fn hide_key_output(codes: &[u16]) {
+    if !enabled() {
+        return;
+    }
+    let until = Instant::now() + HIDDEN_OUTPUT_WINDOW;
+    let mut hidden = HIDDEN_OUTPUT.lock();
+    hidden.retain(|(_, at)| *at > Instant::now());
+    hidden.extend(codes.iter().map(|code| (*code, until)));
+}
+
+fn is_hidden_output(line: &InputEventLine) -> bool {
+    let Some(code) = line.os_keycode else {
+        return false;
+    };
+    let now = Instant::now();
+    HIDDEN_OUTPUT
+        .lock()
+        .iter()
+        .any(|(hidden, until)| *hidden == code && *until > now)
 }
 
 fn is_trackball_os_button(line: &InputEventLine) -> bool {

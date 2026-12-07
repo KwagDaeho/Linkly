@@ -4,6 +4,15 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- **Pointer speed** — one speed for both axes, from 0.5× to 5×, applied by macOS itself to each mouse and trackball (its per-device acceleration), like LinearMouse. Separate horizontal / vertical speeds are merged into one (the larger of the two); macOS scales both axes together. Trackpads are left to System Settings.
+
+### Fixed
+
+- **Pointer speed** — raising the speed no longer makes the cursor stall, jump or drift one way; it did not actually speed up the cursor before.
+- **Trigger tables** — the long press toggle sits under its label, "Long press" is no longer cut off in English, and the Trigger / Action labels line up with the text below them.
+
 ## [2.2.3] — 2026-12-05
 
 ### Fixed

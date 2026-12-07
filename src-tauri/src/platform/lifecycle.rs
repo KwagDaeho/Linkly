@@ -46,6 +46,7 @@ fn shutdown_once(app: &AppHandle) {
     }
 
     suppress::clear_suppress();
+    crate::platform::pointer_speed::restore();
     // A tap thread that is still starting has no run loop to stop yet, so its join can
     // block forever — bound the wait like the worker join below.
     let (taps_tx, taps_rx) = std::sync::mpsc::channel();

@@ -198,17 +198,13 @@ const FIELD_SCROLL_PHASE: u32 = 99;
 /// `kCGEventSourceUnixProcessID`.
 const FIELD_SOURCE_PID: u32 = 41;
 
-/// Mouse tab cursor speed (x, y) and acceleration, applied to every device here.
-static POINTER_SPEED: parking_lot::Mutex<(f64, f64, bool)> =
-    parking_lot::Mutex::new((1.0, 1.0, true));
-
 /// Mouse tab scroll speed / invert, applied to every mouse's wheel here.
 static WHEEL: parking_lot::Mutex<(f64, f64, bool, bool)> =
     parking_lot::Mutex::new((1.0, 1.0, false, false));
 
 /// Called whenever the profile changes.
 pub fn sync_wheel_settings(pointer: &crate::domain::profile::PointerSettings) {
-    *POINTER_SPEED.lock() = (pointer.speed_x(), pointer.speed_y(), pointer.acceleration);
+    crate::platform::pointer_speed::set(pointer.speed(), pointer.acceleration);
     *WHEEL.lock() = (
         pointer.scroll_vertical(),
         pointer.scroll_horizontal(),
@@ -396,54 +392,7 @@ unsafe extern "C" fn tap_callback(
     if should_suppress(etype, button) {
         return std::ptr::null_mut();
     }
-    if matches!(
-        etype,
-        EVENT_MOUSE_MOVED | EVENT_LEFT_DRAGGED | EVENT_RIGHT_DRAGGED | EVENT_OTHER_DRAGGED
-    ) {
-        apply_pointer_speed(event);
-    }
     event
-}
-
-/// Mouse tab cursor speed / acceleration for every pointing device: the OS moves the
-/// cursor by the raw delta; add the difference to the scaled delta (speed ≥ 1).
-fn apply_pointer_speed(event: *mut std::ffi::c_void) {
-    let (speed_x, speed_y, acceleration) = {
-        let s = *POINTER_SPEED.lock();
-        (s.0, s.1, s.2)
-    };
-    if speed_x == 1.0 && speed_y == 1.0 && acceleration {
-        return;
-    }
-    unsafe {
-        // Linkly's own moves (incl. these extras) come back through this tap.
-        if CGEventGetIntegerValueField(event, FIELD_SOURCE_PID) == i64::from(std::process::id()) {
-            return;
-        }
-    }
-    if crate::domain::ball_scroll::ignore_ball_pointer_motion() {
-        return;
-    }
-    let raw_x = unsafe { CGEventGetDoubleValueField(event, EventField::MOUSE_EVENT_DELTA_X) };
-    let raw_y = unsafe { CGEventGetDoubleValueField(event, EventField::MOUSE_EVENT_DELTA_Y) };
-    if raw_x == 0.0 && raw_y == 0.0 {
-        return;
-    }
-    let mut dx = raw_x * speed_x;
-    let mut dy = raw_y * speed_y;
-    if !acceleration {
-        // Same damping as before: flatten fast flicks.
-        let mag = (dx * dx + dy * dy).sqrt();
-        if mag > 10.0 {
-            let flatten = (10.0 / mag).sqrt().clamp(0.5, 1.0);
-            dx *= flatten;
-            dy *= flatten;
-        }
-    }
-    let (extra_x, extra_y) = (dx - raw_x, dy - raw_y);
-    if extra_x.abs() >= 0.01 || extra_y.abs() >= 0.01 {
-        crate::platform::inject::move_by(extra_x, extra_y);
-    }
 }
 
 fn pin_mouse_event(event: *mut std::ffi::c_void, x: f64, y: f64) {
@@ -553,3 +502,4 @@ pub fn stop_tap_thread() {
         let _ = handle.join();
     }
 }
+

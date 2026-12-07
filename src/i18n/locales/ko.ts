@@ -45,8 +45,6 @@ export const ko = {
   longPressTime: "롱프레스 시간",
   pointerScroll: "포인터 & 스크롤",
   speed: "포인터 속도",
-  speedX: "포인터 좌우 속도",
-  speedY: "포인터 상하 속도",
   scrollSpeed: "스크롤 속도",
   scrollSpeedVertical: "상하 스크롤 속도",
   scrollSpeedHorizontal: "좌우 스크롤 속도",
@@ -58,7 +56,7 @@ export const ko = {
   ballScrollHold: "홀딩키",
   ballScrollShort: "볼 스크롤",
   rawButton: "버튼",
-  pointerScopeNote: "아래 설정은 연결된 모든 마우스·트랙볼·트랙패드에 적용됩니다.",
+  pointerScopeNote: "아래 설정은 연결된 모든 마우스·트랙볼에 적용됩니다 (트랙패드 제외).",
   activatorInUse: "이미 {where}로 사용 중인 키입니다.\n다른 키를 눌러 주세요.",
   ballScrollToggleHelp:
     "해당 키를 누르면 그 때부터 볼의 움직임이 스크롤로 전환됩니다. 다시 누르면 원래대로 돌아갑니다.",

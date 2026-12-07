@@ -44,7 +44,3 @@ globalStyle(`${row} [data-action-select][data-disabled="true"], ${row} select:di
 globalStyle(`${row} > *:nth-child(4), ${row} > *:nth-child(5)`, {
   justifySelf: "start",
 });
-
-globalStyle(`${row} > *:nth-child(6)`, {
-  marginLeft: "-0.875rem",
-});

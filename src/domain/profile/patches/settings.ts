@@ -6,6 +6,11 @@ export const withPointerPatch = <K extends keyof Profile["pointer"]>(
   key: K,
   value: Profile["pointer"][K],
 ): Profile => {
+  if (key === "speed") {
+    // One speed for both axes: drop the legacy per-axis values that would override it.
+    const { speedX: _x, speedY: _y, ...pointer } = profile.pointer;
+    return { ...profile, pointer: { ...pointer, speed: value as number } };
+  }
   return {
     ...profile,
     pointer: { ...profile.pointer, [key]: value },

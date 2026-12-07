@@ -1,6 +1,11 @@
 import { globalStyle, style } from "@vanilla-extract/css";
 
-import { mappingTableGap, reorderTableColumns } from "./mappingTableGrid.css";
+import {
+  headSelectInset,
+  headTriggerInset,
+  mappingTableGap,
+  reorderTableColumns,
+} from "./mappingTableGrid.css";
 
 export const toolbar = style({
   marginTop: 0,
@@ -63,3 +68,11 @@ globalStyle(
     paddingLeft: 1,
   },
 );
+
+globalStyle(`${tableHead} > span:nth-child(2)`, {
+  paddingLeft: headTriggerInset,
+});
+
+globalStyle(`${tableHead} > span:nth-child(3), ${tableHead} > span:nth-child(7)`, {
+  paddingLeft: headSelectInset,
+});

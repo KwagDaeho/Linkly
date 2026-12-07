@@ -422,8 +422,8 @@ pub(crate) fn run(
                         } else {
                             parsed.dy as f64
                         };
-                        let mut dx = raw_x * profile_snap.pointer.speed_x();
-                        let mut dy = raw_y * profile_snap.pointer.speed_y();
+                        let mut dx = raw_x * profile_snap.pointer.speed();
+                        let mut dy = raw_y * profile_snap.pointer.speed();
                         if !profile_snap.pointer.acceleration {
                             let mag = (dx * dx + dy * dy).sqrt();
                             if mag > 10.0 {

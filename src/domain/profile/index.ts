@@ -24,8 +24,9 @@ export {
 export {
   invertHorizontalScrollEnabled,
   invertVerticalScrollEnabled,
-  pointerSpeedX,
-  pointerSpeedY,
+  pointerSpeed,
+  POINTER_SPEED_MAX,
+  POINTER_SPEED_MIN,
   scrollSpeedHorizontal,
   scrollSpeedVertical,
   enforceTiltBindingFlags,

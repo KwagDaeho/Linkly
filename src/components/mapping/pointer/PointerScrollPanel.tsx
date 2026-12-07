@@ -2,8 +2,9 @@ import { POINTER_REF_DPI, SCROLL_BASE_HORIZONTAL_PX, SCROLL_BASE_VERTICAL_PX } f
 import {
   invertHorizontalScrollEnabled,
   invertVerticalScrollEnabled,
-  pointerSpeedX,
-  pointerSpeedY,
+  pointerSpeed,
+  POINTER_SPEED_MAX,
+  POINTER_SPEED_MIN,
   scrollSpeedHorizontal,
   scrollSpeedVertical,
 } from "@/domain/profile";
@@ -28,24 +29,13 @@ export const PointerScrollPanel = () => {
       <SettingsList>
         <SettingsRow>
           <RangeField
-            label={i18n.speedX}
-            display={formatSpeedPair(pointerSpeedX(profilePointer), POINTER_REF_DPI)}
-            min={1}
-            max={5}
+            label={i18n.speed}
+            display={formatSpeedPair(pointerSpeed(profilePointer), POINTER_REF_DPI)}
+            min={POINTER_SPEED_MIN}
+            max={POINTER_SPEED_MAX}
             step={0.05}
-            value={pointerSpeedX(profilePointer)}
-            onChange={(value) => pointer.update("speedX", value)}
-          />
-        </SettingsRow>
-        <SettingsRow>
-          <RangeField
-            label={i18n.speedY}
-            display={formatSpeedPair(pointerSpeedY(profilePointer), POINTER_REF_DPI)}
-            min={1}
-            max={5}
-            step={0.05}
-            value={pointerSpeedY(profilePointer)}
-            onChange={(value) => pointer.update("speedY", value)}
+            value={pointerSpeed(profilePointer)}
+            onChange={(value) => pointer.update("speed", value)}
           />
         </SettingsRow>
         <SettingsRow>

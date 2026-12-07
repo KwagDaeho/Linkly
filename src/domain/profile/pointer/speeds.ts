@@ -2,14 +2,13 @@ import type { Profile } from "@/types";
 
 import { DEFAULT_LONG_PRESS_MS } from "@/constants/pointer";
 
-export const pointerSpeedX = (pointer: Profile["pointer"]): number => {
-  const speed = pointer.speedX !== undefined ? pointer.speedX : pointer.speed;
-  return Math.max(1, speed);
-};
+export const POINTER_SPEED_MIN = 0.5;
+export const POINTER_SPEED_MAX = 5;
 
-export const pointerSpeedY = (pointer: Profile["pointer"]): number => {
-  const speed = pointer.speedY !== undefined ? pointer.speedY : pointer.speed;
-  return Math.max(1, speed);
+/** Cursor speed for both axes (macOS scales them together; legacy speedX / speedY → the larger). */
+export const pointerSpeed = (pointer: Profile["pointer"]): number => {
+  const speed = Math.max(pointer.speedX ?? pointer.speed, pointer.speedY ?? pointer.speed);
+  return Math.min(POINTER_SPEED_MAX, Math.max(POINTER_SPEED_MIN, speed));
 };
 
 export const scrollSpeedVertical = (pointer: Profile["pointer"]): number => {

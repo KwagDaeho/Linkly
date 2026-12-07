@@ -2,8 +2,9 @@ export {
   invertHorizontalScrollEnabled,
   invertVerticalScrollEnabled,
   longPressMs,
-  pointerSpeedX,
-  pointerSpeedY,
+  pointerSpeed,
+  POINTER_SPEED_MAX,
+  POINTER_SPEED_MIN,
   scrollSpeedHorizontal,
   scrollSpeedVertical,
 } from "./speeds";

@@ -20,3 +20,4 @@ pub mod hid_helper;
 #[cfg(target_os = "macos")]
 pub mod hid_macos;
 pub mod permissions;
+pub mod pointer_speed;

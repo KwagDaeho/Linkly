@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [2.3.0] — 2026-12-07
+
 ### Changed
 
 - **Pointer speed** — one speed for both axes, from 0.5× to 5×, applied by macOS itself to each mouse and trackball (its per-device acceleration), like LinearMouse. Separate horizontal / vertical speeds are merged into one (the larger of the two); macOS scales both axes together. Trackpads are left to System Settings.

@@ -24,6 +24,12 @@ export type HidHelperStatus = {
   denied: string[];
   /** External keyboards connected now (merging needs two or more). */
   keyboardCount: number;
+  /** Virtual mouse up (rotation works). */
+  pointingReady: boolean;
+  /** Rotated mice the helper has seized. */
+  pointersGrabbed: string[];
+  /** Mice whose rotation / flips / multipliers the helper has not applied yet. */
+  pointersPending: string[];
 };
 
 export type ActionSlot = "click" | "long_press";

@@ -68,6 +68,7 @@ fn accept(stream: UnixStream) {
         return;
     };
     let status_tx = tx.clone();
+    grabber::set_reporter(Some(tx.clone()));
     // Writer: queued messages, plus a status line every quiet second (doubles as keep-alive).
     let _ = thread::Builder::new().name("hidd-write".into()).spawn(move || {
         loop {
@@ -96,9 +97,10 @@ fn accept(stream: UnixStream) {
             match serde_json::from_str::<ClientMessage>(&line) {
                 Ok(ClientMessage::Config(config)) => {
                     log::info!(
-                        "config: enabled={} grab={} observe={}",
+                        "config: enabled={} grab={} pointers={:?} observe={}",
                         config.enabled,
                         config.grab.len(),
+                        config.pointers,
                         config.observe
                     );
                     grabber::set_observer(config.observe.then(|| status_tx.clone()));
@@ -115,6 +117,7 @@ fn accept(stream: UnixStream) {
         if GENERATION.load(Ordering::SeqCst) == generation {
             log::info!("client disconnected");
             grabber::set_observer(None);
+            grabber::set_reporter(None);
             grabber::set_client(false);
         }
     });

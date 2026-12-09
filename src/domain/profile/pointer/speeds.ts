@@ -2,7 +2,7 @@ import type { Profile } from "@/types";
 
 import { DEFAULT_LONG_PRESS_MS } from "@/constants/pointer";
 
-export const POINTER_SPEED_MIN = 0.5;
+export const POINTER_SPEED_MIN = 0.2;
 export const POINTER_SPEED_MAX = 5;
 
 /** Cursor speed for both axes (macOS scales them together; legacy speedX / speedY → the larger). */

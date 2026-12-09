@@ -5,7 +5,8 @@
 //! where user-space taps see nothing (Secure Input, e.g. password fields).
 //!
 //! `linkly-hidd`                      serve (launchd)
-//! `linkly-hidd client VID:PID… [--observe]`  test client: connect, grab, print messages
+//! `linkly-hidd client VID:PID… [VID:PID@DEG…] [--observe]`  test client: connect, grab
+//! keyboards (and mice rotated DEG degrees), print messages
 
 mod daemon;
 mod ffi;
@@ -15,6 +16,7 @@ mod protocol;
 mod server;
 
 use std::sync::atomic::Ordering;
+use std::sync::LazyLock;
 
 /// Linkly version (from tauri.conf.json, set by build.rs).
 pub const VERSION: &str = env!("LINKLY_VERSION");
@@ -47,6 +49,7 @@ fn serve() {
         libc::signal(libc::SIGTERM, on_signal as extern "C" fn(libc::c_int) as libc::sighandler_t);
         libc::signal(libc::SIGINT, on_signal as extern "C" fn(libc::c_int) as libc::sighandler_t);
     }
+    LazyLock::force(&grabber::STARTED_AT);
     unsafe { ffi::IOHIDRequestAccess(1) };
     daemon::supervise();
     unsafe { ffi::vhid_start() };
@@ -74,13 +77,26 @@ fn client(args: &[String]) {
     use std::time::Duration;
 
     let observe = args.iter().any(|a| a == "--observe");
+    let parse = |a: &str| {
+        let (v, p) = a.split_once(':')?;
+        Some(protocol::DeviceId {
+            vid: u16::from_str_radix(v.trim_start_matches("0x"), 16).ok()?,
+            pid: u16::from_str_radix(p.trim_start_matches("0x"), 16).ok()?,
+        })
+    };
     let grab: Vec<protocol::DeviceId> = args
         .iter()
+        .filter(|a| !a.contains('@'))
+        .filter_map(|a| parse(a))
+        .collect();
+    let pointers: Vec<protocol::PointerGrab> = args
+        .iter()
         .filter_map(|a| {
-            let (v, p) = a.split_once(':')?;
-            Some(protocol::DeviceId {
-                vid: u16::from_str_radix(v.trim_start_matches("0x"), 16).ok()?,
-                pid: u16::from_str_radix(p.trim_start_matches("0x"), 16).ok()?,
+            let (id, deg) = a.split_once('@')?;
+            Some(protocol::PointerGrab {
+                device: parse(id)?,
+                rotation: deg.parse().ok()?,
+                ..Default::default()
             })
         })
         .collect();
@@ -94,6 +110,7 @@ fn client(args: &[String]) {
         remap: Default::default(),
         observe,
         fn_keys_standard: false,
+        pointers,
     });
     let line = serde_json::to_string(&config).unwrap() + "\n";
     stream.write_all(line.as_bytes()).unwrap();

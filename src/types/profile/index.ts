@@ -11,6 +11,8 @@ export type {
   ButtonMappingEntry,
   DeviceTriggerOverride,
   InputDeviceSettings,
+  PointerRotation,
+  PointerTransformPatch,
 } from "./model";
 export type {
   ProfileState,

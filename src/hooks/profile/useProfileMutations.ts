@@ -118,6 +118,21 @@ export const useProfileMutations = (
         }),
       );
     },
+    setPointerTransform: (deviceKey, patch) => {
+      mutateProfile((loaded) =>
+        withInputDeviceSettings(loaded, deviceKey, {
+          ...("rotation" in patch ? { rotation: patch.rotation || undefined } : {}),
+          ...("flipX" in patch ? { flipX: patch.flipX || undefined } : {}),
+          ...("flipY" in patch ? { flipY: patch.flipY || undefined } : {}),
+          ...("scaleX" in patch
+            ? { scaleX: patch.scaleX === 1 ? undefined : patch.scaleX }
+            : {}),
+          ...("scaleY" in patch
+            ? { scaleY: patch.scaleY === 1 ? undefined : patch.scaleY }
+            : {}),
+        }),
+      );
+    },
   };
 
   const selectCatalogValue = (

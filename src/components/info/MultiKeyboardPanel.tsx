@@ -1,6 +1,6 @@
 import { Accordion, Button, Muted, Panel } from "@/components/ui";
 import {
-  multiKeyboardPanelVisible,
+  multiKeyboardNeeded,
   setupReady,
   setupSteps,
   type SetupStepId,
@@ -15,16 +15,18 @@ import { MultiKeyboardSetupModal } from "./MultiKeyboardSetupModal";
 import * as styles from "./PermissionPanel.css";
 import * as panelStyles from "./MultiKeyboardPanel.css";
 
-/** "Multiple keyboards" accordion: HID helper status; setup runs in a modal. */
+/** "HID helper" accordion (keyboard merging, mouse orientation); setup runs in a modal. */
 export const MultiKeyboardPanel = () => {
   const { i18n } = usePrefs();
   const { status, busy, uninstall, setupOpen, startSetup, closeSetup } =
     useMultiKeyboardSetup();
-  // One keyboard: nothing to merge, so the section stays hidden.
-  if (status === null || !multiKeyboardPanelVisible(status)) {
+  // Shown whatever the keyboard count: mouse orientation needs the helper too.
+  if (status === null) {
     return null;
   }
 
+  // Optional with one keyboard: say "not installed" rather than ask for setup.
+  const needed = multiKeyboardNeeded(status);
   const accordion = (children: React.ReactNode, ready?: boolean) => (
     <Accordion
       label={i18n.secureMergeSection}
@@ -33,10 +35,12 @@ export const MultiKeyboardPanel = () => {
           ? undefined
           : ready
             ? i18n.secureMergeStatusReady
-            : i18n.secureMergeStatusSetup
+            : needed
+              ? i18n.secureMergeStatusSetup
+              : i18n.secureMergeStatusOptional
       }
       statusOn={ready === true}
-      defaultOpen={ready === false}
+      defaultOpen={ready === false && needed}
       stateKey={accordionStateId.systemMultiKeyboard}
     >
       <Panel variant="plain">{children}</Panel>

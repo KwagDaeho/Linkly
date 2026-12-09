@@ -12,6 +12,7 @@ import type {
   InstalledApp,
   KeyboardInfo,
   PermissionKind,
+  PointingDevice,
   PermissionStatus,
   Profile,
   HidHelperStatus,
@@ -64,6 +65,9 @@ export const getAppIcon = async (path: string): Promise<string | null> => {
 export const KEY_REMAP_CAPTURE_EVENT = "key-remap-capture";
 export const listKeyboards = async (): Promise<KeyboardInfo[]> => {
   return invoke<KeyboardInfo[]>("list_keyboards");
+};
+export const listPointingDevices = async (): Promise<PointingDevice[]> => {
+  return invoke<PointingDevice[]>("list_pointing_devices");
 };
 /** One-shot physical key capture on `deviceKey` (any keyboard when null). */
 export const setKeyRemapCapture = async (

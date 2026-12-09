@@ -52,7 +52,7 @@ mod imp {
     const DEFAULT_SCALING: f64 = 0.6875;
     const POLL: Duration = Duration::from_secs(1);
 
-    /// (speed 0.5–5, acceleration) from the profile.
+    /// (speed 0.2–5, acceleration) from the profile.
     static WANTED: Mutex<(f64, bool)> = Mutex::new((1.0, true));
     /// Services Linkly changed → their own (acceleration, linear) values, for restoring.
     static TOUCHED: LazyLock<Mutex<HashMap<i64, (i64, i64)>>> =
@@ -60,7 +60,7 @@ mod imp {
     static STARTED: AtomicBool = AtomicBool::new(false);
 
     pub fn set(speed: f64, acceleration: bool) {
-        *WANTED.lock() = (speed.clamp(0.5, 5.0), acceleration);
+        *WANTED.lock() = (speed.clamp(0.2, 5.0), acceleration);
         apply();
         // Devices attach later, and macOS rewrites the values when its own settings change.
         if !STARTED.swap(true, Ordering::SeqCst) {
@@ -71,6 +71,68 @@ mod imp {
                     apply();
                 });
         }
+    }
+
+    /// Connected mice and trackballs (trackpads, Magic Mouse and virtual devices left out).
+    pub fn mice() -> Vec<super::PointingDevice> {
+        let mut out: Vec<super::PointingDevice> = Vec::new();
+        unsafe {
+            let client = IOHIDEventSystemClientCreate(std::ptr::null());
+            if client.is_null() {
+                return out;
+            }
+            let services = IOHIDEventSystemClientCopyServices(client);
+            if !services.is_null() {
+                let services = CFArray::<CFTypeRef>::wrap_under_create_rule(services);
+                for service in services.iter() {
+                    let service = *service as ServiceRef;
+                    // Primary usage, not ConformsTo: keyboards with a mouse-keys collection
+                    // conform to Mouse too.
+                    if !is_mouse(service)
+                        || int_property(service, "PrimaryUsagePage") != Some(1)
+                        || int_property(service, "PrimaryUsage") != Some(2)
+                    {
+                        continue;
+                    }
+                    let (Some(vid), Some(pid)) = (
+                        int_property(service, "VendorID"),
+                        int_property(service, "ProductID"),
+                    ) else {
+                        continue;
+                    };
+                    let name = string_property(service, "Product").unwrap_or_default();
+                    let lower = name.to_ascii_lowercase();
+                    let built_in = int_property(service, "Built-In").unwrap_or(0) != 0;
+                    if built_in
+                        || vid == 0x05ac
+                        || vid == 0x004c
+                        || lower.contains("karabiner")
+                        || lower.contains("virtualhid")
+                    {
+                        continue;
+                    }
+                    let key = format!("{vid}-{pid}");
+                    if !out.iter().any(|d| d.device_key == key) {
+                        out.push(super::PointingDevice {
+                            device_key: key,
+                            product_name: name,
+                            vendor_id: vid as u16,
+                            product_id: pid as u16,
+                        });
+                    }
+                }
+            }
+            CFRelease(client as CFTypeRef);
+        }
+        out.sort_by(|a, b| a.product_name.cmp(&b.product_name));
+        out
+    }
+
+    /// A mouse or trackball service (not a trackpad: those use their own acceleration key).
+    unsafe fn is_mouse(service: ServiceRef) -> bool {
+        (IOHIDServiceClientConformsTo(service, 1, 2) != 0
+            || IOHIDServiceClientConformsTo(service, 1, 1) != 0)
+            && string_property(service, ACCEL_TYPE_KEY).as_deref() == Some(MOUSE_ACCEL_KEY)
     }
 
     /// Put every mouse Linkly changed back to its own values (app exit).
@@ -106,11 +168,7 @@ mod imp {
         acceleration: bool,
         scaling: Option<f64>,
     ) {
-        // Mice and trackballs only: trackpads use their own acceleration key.
-        let pointer = IOHIDServiceClientConformsTo(service, 1, 2) != 0
-            || IOHIDServiceClientConformsTo(service, 1, 1) != 0;
-        if !pointer || string_property(service, ACCEL_TYPE_KEY).as_deref() != Some(MOUSE_ACCEL_KEY)
-        {
+        if !is_mouse(service) {
             return;
         }
         let Some(id) = registry_id(service) else {
@@ -208,10 +266,24 @@ mod imp {
     }
 }
 
+/// A connected mouse / trackball (Mouse tab device list).
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PointingDevice {
+    pub device_key: String,
+    pub product_name: String,
+    pub vendor_id: u16,
+    pub product_id: u16,
+}
+
 #[cfg(target_os = "macos")]
-pub use imp::{restore, set};
+pub use imp::{mice, restore, set};
 
 #[cfg(not(target_os = "macos"))]
 pub fn set(_speed: f64, _acceleration: bool) {}
 #[cfg(not(target_os = "macos"))]
 pub fn restore() {}
+#[cfg(not(target_os = "macos"))]
+pub fn mice() -> Vec<PointingDevice> {
+    Vec::new()
+}

@@ -7,6 +7,7 @@ import type {
   BallScrollSettings,
   BallScrollSlot,
   ButtonId,
+  PointerTransformPatch,
   Profile,
 } from "./model";
 import type { GesturePoint, GestureSlot } from "./gesture";
@@ -63,6 +64,8 @@ export type ProfileSettingsMutations = {
 export type ProfileDeviceMutations = {
   /** `name` is normalized (empty / product name → default label). */
   setDisplayName: (deviceKey: string, name: string, productName: string) => void;
+  /** Rotation / mirroring of a mouse's motion (defaults are stored as unset). */
+  setPointerTransform: (deviceKey: string, patch: PointerTransformPatch) => void;
 };
 
 export type ProfileCatalogMutations = {

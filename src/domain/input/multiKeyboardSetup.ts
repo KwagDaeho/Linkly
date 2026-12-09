@@ -49,10 +49,6 @@ export const setupSteps = (
 export const multiKeyboardNeeded = (status: HidHelperStatus): boolean =>
   status.bundled && status.keyboardCount >= 2;
 
-/** The settings section shows only while it matters (two or more keyboards). */
-export const multiKeyboardPanelVisible = (status: HidHelperStatus): boolean =>
-  multiKeyboardNeeded(status);
-
 /**
  * Offer setup on its own: needed, and install / driver approval not done. The
  * Input Monitoring step is left out — its status arrives only once the helper

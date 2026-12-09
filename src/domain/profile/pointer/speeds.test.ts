@@ -17,9 +17,10 @@ describe("pointerSpeed", () => {
     expect(pointerSpeed(pointer({ speedX: 1.4, speedY: 1.1 }))).toBe(1.4);
   });
 
-  it("allows slower than 1x down to 0.5x", () => {
+  it("allows slower than 1x down to 0.2x", () => {
     expect(pointerSpeed(pointer({ speed: 0.5 }))).toBe(0.5);
-    expect(pointerSpeed(pointer({ speed: 0.2 }))).toBe(0.5);
+    expect(pointerSpeed(pointer({ speed: 0.2 }))).toBe(0.2);
+    expect(pointerSpeed(pointer({ speed: 0.1 }))).toBe(0.2);
   });
 
   it("falls back to the unified speed", () => {

@@ -109,7 +109,21 @@ export type InputDeviceSettings = {
   individualLinkEnabled?: boolean;
   displayName?: string;
   hidden?: boolean;
+  /** Mouse / trackball turned on the desk: clockwise degrees. */
+  rotation?: PointerRotation;
+  /** Mirror the cursor's horizontal / vertical motion (after rotating). */
+  flipX?: boolean;
+  flipY?: boolean;
+  /** Extra horizontal / vertical cursor multipliers on top of the speed (1–5×). */
+  scaleX?: number;
+  scaleY?: number;
 };
+
+export type PointerTransformPatch = Partial<
+  Pick<InputDeviceSettings, "rotation" | "flipX" | "flipY" | "scaleX" | "scaleY">
+>;
+
+export type PointerRotation = 0 | 90 | 180 | 270;
 
 export type DeviceTriggerOverride = {
   buttonMappings?: ButtonMappingEntry[];

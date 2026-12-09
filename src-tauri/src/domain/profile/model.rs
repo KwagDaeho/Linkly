@@ -24,6 +24,19 @@ pub struct InputDeviceSettings {
     pub display_name: Option<String>,
     #[serde(default)]
     pub hidden: bool,
+    /// Mouse / trackball turned on the desk: clockwise degrees (0, 90, 180, 270).
+    #[serde(default)]
+    pub rotation: u16,
+    /// Mirror the cursor's horizontal / vertical motion (after rotating).
+    #[serde(default)]
+    pub flip_x: bool,
+    #[serde(default)]
+    pub flip_y: bool,
+    /// Extra horizontal / vertical cursor multipliers on top of the speed (1–5×).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scale_x: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scale_y: Option<f64>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -67,6 +80,62 @@ pub struct Profile {
     pub input_device_settings: HashMap<String, InputDeviceSettings>,
     #[serde(default)]
     pub device_trigger_overrides: HashMap<String, DeviceTriggerOverride>,
+}
+
+/// Rotation / mirroring of one pointing device's motion.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PointerTransform {
+    pub vid: u16,
+    pub pid: u16,
+    pub rotation: u16,
+    pub flip_x: bool,
+    pub flip_y: bool,
+    /// Extra screen-axis multipliers (1–5).
+    pub scale_x: f64,
+    pub scale_y: f64,
+}
+
+impl PointerTransform {
+    fn new(vid: u16, pid: u16, settings: Option<&InputDeviceSettings>) -> Self {
+        let scale = |s: Option<f64>| s.unwrap_or(1.0).clamp(1.0, 5.0);
+        Self {
+            vid,
+            pid,
+            rotation: settings.map_or(0, |s| s.rotation),
+            flip_x: settings.is_some_and(|s| s.flip_x),
+            flip_y: settings.is_some_and(|s| s.flip_y),
+            scale_x: scale(settings.and_then(|s| s.scale_x)),
+            scale_y: scale(settings.and_then(|s| s.scale_y)),
+        }
+    }
+
+    pub fn active(&self) -> bool {
+        matches!(self.rotation, 90 | 180 | 270)
+            || self.flip_x
+            || self.flip_y
+            || self.scale_x > 1.0
+            || self.scale_y > 1.0
+    }
+}
+
+impl Profile {
+    /// Every device whose motion the user turned or mirrored (Mouse tab).
+    pub fn pointer_transforms(&self) -> Vec<PointerTransform> {
+        self.input_device_settings
+            .iter()
+            .filter_map(|(key, settings)| {
+                let (vid, pid) = key.split_once('-')?;
+                let transform =
+                    PointerTransform::new(vid.parse().ok()?, pid.parse().ok()?, Some(settings));
+                transform.active().then_some(transform)
+            })
+            .collect()
+    }
+
+    /// This device's transform (identity when none).
+    pub fn pointer_transform(&self, vid: u16, pid: u16) -> PointerTransform {
+        PointerTransform::new(vid, pid, self.input_device_settings.get(&format!("{vid}-{pid}")))
+    }
 }
 
 impl Default for Profile {

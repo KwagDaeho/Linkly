@@ -10,8 +10,17 @@ import {
 } from "@/domain/profile";
 import { usePrefs, useProfileCtx } from "@/hooks";
 import { formatSpeedPair } from "@/utils/format";
-import { Muted, Panel, RangeField, SettingsList, SettingsRow, Toggle } from "@/components/ui";
+import {
+  Muted,
+  Panel,
+  RangeField,
+  ReleaseRangeField,
+  SettingsList,
+  SettingsRow,
+  Toggle,
+} from "@/components/ui";
 
+import { PointerRotationPanel } from "./PointerRotationPanel";
 import * as styles from "./PointerScrollPanel.css";
 
 export const PointerScrollPanel = () => {
@@ -28,14 +37,14 @@ export const PointerScrollPanel = () => {
       </Muted>
       <SettingsList>
         <SettingsRow>
-          <RangeField
+          <ReleaseRangeField
             label={i18n.speed}
-            display={formatSpeedPair(pointerSpeed(profilePointer), POINTER_REF_DPI)}
+            format={(value) => formatSpeedPair(value, POINTER_REF_DPI)}
             min={POINTER_SPEED_MIN}
             max={POINTER_SPEED_MAX}
             step={0.05}
             value={pointerSpeed(profilePointer)}
-            onChange={(value) => pointer.update("speed", value)}
+            onCommit={(value) => pointer.update("speed", value)}
           />
         </SettingsRow>
         <SettingsRow>
@@ -96,6 +105,7 @@ export const PointerScrollPanel = () => {
           </Toggle>
         </SettingsRow>
       </SettingsList>
+      <PointerRotationPanel />
     </Panel>
   );
 };

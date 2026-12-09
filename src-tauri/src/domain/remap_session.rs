@@ -93,6 +93,7 @@ impl RemapSession {
         ball_scroll::sync_from_profile(profile_snap);
         crate::domain::gesture::sync_from_profile(profile_snap);
         crate::platform::keyboards::set_profile(profile_snap);
+        crate::platform::hid_helper::set_transforms(profile_snap.pointer_transforms());
         crate::platform::suppress::sync_wheel_settings(&profile_snap.pointer);
         crate::platform::raw_buttons::sync_from_profile(profile_snap);
         crate::platform::input_sources::set_profile_names(profile_snap);

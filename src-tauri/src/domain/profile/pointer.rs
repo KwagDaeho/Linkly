@@ -42,7 +42,7 @@ impl PointerSettings {
     pub fn speed(&self) -> f64 {
         let x = self.speed_x.unwrap_or(self.speed);
         let y = self.speed_y.unwrap_or(self.speed);
-        x.max(y).clamp(0.5, 5.0)
+        x.max(y).clamp(0.2, 5.0)
     }
 
     pub fn scroll_vertical(&self) -> f64 {

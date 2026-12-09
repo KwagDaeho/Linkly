@@ -4,6 +4,21 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [2.4.0] — 2026-12-09
+
+### Added
+
+- **Cursor direction** (Mouse tab) — per mouse / trackball: rotate its motion 90°, 180° or 270° for a device turned on the desk, flip horizontal / vertical, and an extra X / Y axis speed (1–5×) on top of the pointer speed. The HID helper takes the device over and replays it through a virtual mouse (Karabiner-DriverKit-VirtualHIDDevice); buttons, wheels and Linkly's mappings keep working. A spinner shows until the helper has applied a change.
+
+### Changed
+
+- **Pointer speed** — now 0.2× to 5×, and applied when the slider is released.
+- **HID helper** — the System tab section is "HID helper" and always shown (mouse cursor direction needs it too, with one keyboard). Settings reach the helper at once instead of within a second, and Linkly restarts the helper when the bundled one is newer.
+
+### Fixed
+
+- **Mouse list** — keyboards with a mouse-keys interface are no longer listed as mice.
+
 ## [2.3.0] — 2026-12-07
 
 ### Changed

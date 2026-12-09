@@ -35,7 +35,9 @@ use crate::platform::hid::{
     find_catalog_hid_device, open_catalog_hid_device, patch_wireless_rf_link_status,
     scan_input_snapshot,
 };
-use crate::platform::{autorelease, capture, inject, input_monitor, permissions, suppress};
+use crate::platform::{
+    autorelease, capture, hid_helper, inject, input_monitor, permissions, suppress,
+};
 
 const HIDAPI_INIT_RETRY: Duration = Duration::from_secs(2);
 /// Event taps exit on creation failure / run-loop end; re-ensure while the device stays open.
@@ -211,7 +213,18 @@ pub(crate) fn run(
             }
             suppress::sync_scroll_transform(true);
 
-            match device.read_timeout(&mut buf, 8) {
+            // A rotated trackball is seized by the HID helper: its reports come from there.
+            let read = if hid_helper::pointer_seized(info.vendor_id, info.product_id) {
+                Ok(hid_helper::recv_report(
+                    info.vendor_id,
+                    info.product_id,
+                    &mut buf,
+                    Duration::from_millis(8),
+                ))
+            } else {
+                device.read_timeout(&mut buf, 8)
+            };
+            match read {
                 Ok(0) => {
                     if last_tap_check.elapsed() >= TAP_RETRY_INTERVAL {
                         last_tap_check = Instant::now();
@@ -412,16 +425,14 @@ pub(crate) fn run(
                     // faster than 1× (dx-raw). Skip extras on wheel/pan reports.
                     {
                         let ignore_ball = ball_scroll::ignore_ball_pointer_motion();
-                        let raw_x = if ignore_ball {
-                            0.0
-                        } else {
-                            parsed.dx as f64
-                        };
-                        let raw_y = if ignore_ball {
-                            0.0
-                        } else {
-                            parsed.dy as f64
-                        };
+                        // Raw reports are in the device's axes; turn them like the
+                        // helper turns the cursor for a rotated trackball.
+                        let (rx, ry) = hid_helper::transform(
+                            &profile_snap.pointer_transform(info.vendor_id, info.product_id),
+                            parsed.dx as i64,
+                            parsed.dy as i64,
+                        );
+                        let (raw_x, raw_y) = if ignore_ball { (0.0, 0.0) } else { (rx, ry) };
                         let mut dx = raw_x * profile_snap.pointer.speed();
                         let mut dy = raw_y * profile_snap.pointer.speed();
                         if !profile_snap.pointer.acceleration {

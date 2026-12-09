@@ -8,7 +8,7 @@ export { ModalActions } from "./ModalActions";
 export { ModalFooter } from "./ModalFooter";
 export { Muted } from "./Muted";
 export { Panel } from "./Panel";
-export { RangeField } from "./RangeField";
+export { RangeField, ReleaseRangeField } from "./RangeField";
 export { Row } from "./Row";
 export { SectionGroupHeading } from "./SectionGroupHeading";
 export { SectionHeading } from "./SectionHeading";

@@ -138,6 +138,7 @@ pub fn run() {
             commands::set_input_event_monitor_enabled,
             commands::set_event_viewer_channel,
             commands::list_keyboards,
+            commands::list_pointing_devices,
             commands::set_key_remap_capture,
             commands::autostart_is_enabled,
             commands::set_autostart_enabled,

@@ -16,6 +16,14 @@ export type KeyboardInfo = {
 };
 
 /** Keyboard shown on a trigger sub-tab (device-info dialog). */
+/** A connected mouse / trackball (Mouse tab rotation list). */
+export type PointingDevice = {
+  deviceKey: string;
+  productName: string;
+  vendorId: number;
+  productId: number;
+};
+
 export type DeviceInfoSummary = {
   deviceKey: string;
   productName: string;

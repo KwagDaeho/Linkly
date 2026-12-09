@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import type { HidHelperStatus } from "@/types";
 
 import {
-  multiKeyboardPanelVisible,
   multiKeyboardPromptNeeded,
   setupReady,
   setupSteps,
@@ -20,6 +19,9 @@ const base: HidHelperStatus = {
   grabbed: [],
   denied: [],
   keyboardCount: 2,
+  pointingReady: false,
+  pointersGrabbed: [],
+  pointersPending: [],
 };
 
 const phases = (status: HidHelperStatus, installing = false) =>
@@ -55,11 +57,9 @@ describe("multiKeyboardSetup", () => {
     expect(Object.values(phases(approved))).toEqual(["done", "done", "done"]);
   });
 
-  it("hides the section and prompt with a single keyboard", () => {
+  it("does not prompt with a single keyboard", () => {
     const one = { ...base, keyboardCount: 1 };
-    expect(multiKeyboardPanelVisible(one)).toBe(false);
     expect(multiKeyboardPromptNeeded(one)).toBe(false);
-    expect(multiKeyboardPanelVisible({ ...one, helperInstalled: true })).toBe(false);
   });
 
   it("prompts with two keyboards until install and driver approval are done", () => {

@@ -8,6 +8,9 @@ pub type IOHIDValueRef = *mut c_void;
 pub type IOReturn = i32;
 pub type DeviceCallback = extern "C" fn(*mut c_void, IOReturn, *mut c_void, IOHIDDeviceRef);
 pub type ValueCallback = extern "C" fn(*mut c_void, IOReturn, *mut c_void, IOHIDValueRef);
+/// (context, result, sender, type, report id, report, length)
+pub type ReportCallback =
+    extern "C" fn(*mut c_void, IOReturn, *mut c_void, u32, u32, *mut u8, isize);
 
 /// Devices the manager matches are not opened or scheduled by it.
 pub const MANAGER_INDEPENDENT_DEVICES: u32 = 0x8;
@@ -41,6 +44,13 @@ extern "C" {
         callback: Option<ValueCallback>,
         context: *mut c_void,
     );
+    pub fn IOHIDDeviceRegisterInputReportCallback(
+        device: IOHIDDeviceRef,
+        report: *mut u8,
+        report_length: isize,
+        callback: Option<ReportCallback>,
+        context: *mut c_void,
+    );
     pub fn IOHIDDeviceScheduleWithRunLoop(
         device: IOHIDDeviceRef,
         run_loop: *const c_void,
@@ -61,10 +71,31 @@ extern "C" {
     pub fn IOHIDElementGetUsage(element: *mut c_void) -> u32;
 }
 
+/// `kCFRunLoopBeforeWaiting`.
+pub const RUN_LOOP_BEFORE_WAITING: usize = 1 << 5;
+/// (observer, activity, info)
+pub type ObserverCallback = extern "C" fn(*mut c_void, usize, *mut c_void);
+
+#[link(name = "CoreFoundation", kind = "framework")]
+extern "C" {
+    pub fn CFRunLoopObserverCreate(
+        allocator: *const c_void,
+        activities: usize,
+        repeats: u8,
+        order: isize,
+        callout: ObserverCallback,
+        context: *mut c_void,
+    ) -> *mut c_void;
+    pub fn CFRunLoopAddObserver(run_loop: *const c_void, observer: *mut c_void, mode: *const c_void);
+}
+
 extern "C" {
     pub fn vhid_start();
     pub fn vhid_stop();
     pub fn vhid_keyboard_ready() -> bool;
+    pub fn vhid_pointing_ready() -> bool;
+    pub fn vhid_set_pointing(wanted: bool);
+    pub fn vhid_post_pointing(buttons: u32, x: i8, y: i8, vertical: i8, horizontal: i8);
     pub fn vhid_driver_activated() -> bool;
     pub fn vhid_driver_connected() -> bool;
     pub fn vhid_version_mismatched() -> bool;

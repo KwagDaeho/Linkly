@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [2.5.1] — 2026-12-16
+
+### Changed
+
+- **Window** — opens a little taller, so the System tab fits without scrolling.
+
 ## [2.5.0] — 2026-12-16
 
 ### Added

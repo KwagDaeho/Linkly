@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Linkly",
-  "version": "2.5.0",
+  "version": "2.5.1",
   "identifier": "com.kwagdaeho.linkly",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -15,7 +15,7 @@
         "label": "main",
         "title": "Linkly",
         "width": 980,
-        "height": 880,
+        "height": 930,
         "minWidth": 780,
         "minHeight": 640,
         "resizable": true,

@@ -4,6 +4,18 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [2.5.0] — 2026-12-16
+
+### Added
+
+- **External trackpads** (Pointer tab → Devices) — rotate a trackpad 90°, 180° or 270°: the cursor, two-finger scrolling and the Mission Control / Spaces swipes all follow. Flips and the extra X / Y speed apply to its cursor. The built-in trackpad is left alone, and the HID helper is not needed. Swipes from a trackpad's edge (Notification Center) stay on their physical edge.
+- **⌘W** closes the window and leaves Linkly running in the menu bar (⌘Q still quits).
+- **Show icon in the menu bar** (System tab) — turn it off to remove the icon; Linkly keeps running, and opening it from the Dock or Finder brings the window back.
+
+### Changed
+
+- **Pointer tab** — the Mouse tab is now "Pointer": each connected device's own settings (rotation, flips, extra speed) first, then the settings common to mice and trackballs, then ball scroll.
+
 ## [2.4.0] — 2026-12-09
 
 ### Added

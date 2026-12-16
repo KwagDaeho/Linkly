@@ -46,6 +46,7 @@ fn shutdown_once(app: &AppHandle) {
     }
 
     suppress::clear_suppress();
+    crate::platform::trackpad_rotation::stop();
     crate::platform::pointer_speed::restore();
     // A tap thread that is still starting has no run loop to stop yet, so its join can
     // block forever — bound the wait like the worker join below.
@@ -127,6 +128,7 @@ fn release_taps_after_revoke() {
     log::warn!("permission revoked — releasing event taps");
     capture::disable_watch_tap_now();
     suppress::disable_tap_now();
+    crate::platform::trackpad_rotation::disable_now();
     // Joining the tap threads can wait on their run loops; do it off this thread.
     let _ = thread::Builder::new()
         .name("tap-revoke-join".into())

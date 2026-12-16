@@ -20,7 +20,6 @@ import {
   Toggle,
 } from "@/components/ui";
 
-import { PointerRotationPanel } from "./PointerRotationPanel";
 import * as styles from "./PointerScrollPanel.css";
 
 export const PointerScrollPanel = () => {
@@ -105,7 +104,6 @@ export const PointerScrollPanel = () => {
           </Toggle>
         </SettingsRow>
       </SettingsList>
-      <PointerRotationPanel />
     </Panel>
   );
 };

@@ -16,12 +16,14 @@ export type KeyboardInfo = {
 };
 
 /** Keyboard shown on a trigger sub-tab (device-info dialog). */
-/** A connected mouse / trackball (Mouse tab rotation list). */
+/** A connected mouse, trackball or external trackpad (Pointer tab rotation list). */
 export type PointingDevice = {
   deviceKey: string;
   productName: string;
   vendorId: number;
   productId: number;
+  /** Turned by Linkly itself (no HID helper). */
+  trackpad: boolean;
 };
 
 export type DeviceInfoSummary = {

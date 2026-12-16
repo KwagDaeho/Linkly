@@ -109,7 +109,7 @@ export type InputDeviceSettings = {
   individualLinkEnabled?: boolean;
   displayName?: string;
   hidden?: boolean;
-  /** Mouse / trackball turned on the desk: clockwise degrees. */
+  /** Mouse / trackball / external trackpad turned on the desk: clockwise degrees. */
   rotation?: PointerRotation;
   /** Mirror the cursor's horizontal / vertical motion (after rotating). */
   flipX?: boolean;

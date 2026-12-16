@@ -5,7 +5,7 @@ import type { PointingDevice } from "@/types";
 
 const POLL_MS = 2000;
 
-/** Connected mice and trackballs, polled while mounted (Mouse tab). */
+/** Connected mice, trackballs and external trackpads, polled while mounted (Pointer tab). */
 export const usePointingDevices = (): PointingDevice[] => {
   const [devices, setDevices] = useState<PointingDevice[]>([]);
   useEffect(() => {

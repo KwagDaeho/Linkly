@@ -7,41 +7,6 @@ export const scopeNote = style({
   whiteSpace: "pre-line",
 });
 
-export const sectionTitle = style({
-  margin: "18px 0 6px",
-  fontSize: "0.92rem",
-  fontWeight: 600,
-});
-
-export const deviceList = style({
-  display: "flex",
-  flexDirection: "column",
-  gap: "0.5rem",
-});
-
-export const deviceCard = style({
-  padding: "0.625rem 0.75rem",
-  borderRadius: "var(--radius)",
-  border: "1px solid var(--line)",
-  background: "var(--panel)",
-});
-
-export const deviceName = style({
-  display: "flex",
-  alignItems: "center",
-  gap: "0.625rem",
-  margin: "0 0 0.5rem",
-  fontSize: "0.92rem",
-  fontWeight: 600,
-});
-
-export const deviceNameText = style({
-  minWidth: 0,
-  overflow: "hidden",
-  textOverflow: "ellipsis",
-  whiteSpace: "nowrap",
-});
-
 const spin = keyframes({ to: { transform: "rotate(360deg)" } });
 
 export const applying = style({

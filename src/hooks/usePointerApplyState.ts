@@ -9,7 +9,7 @@ const MIN_MS = 300;
 const MAX_MS = 5000;
 
 /**
- * Per-device "applying" state for Mouse tab transforms: on a change, poll the helper
+ * Per-device "applying" state for Pointer tab transforms: on a change, poll the helper
  * quickly until it reports the device's new transform in effect.
  */
 export const usePointerApplyState = (helperConnected: boolean) => {

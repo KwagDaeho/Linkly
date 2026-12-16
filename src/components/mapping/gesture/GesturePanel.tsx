@@ -71,7 +71,7 @@ export const GesturePanel = () => {
       <Muted as="p" className={styles.description}>
         {i18n.gestureDesc}
       </Muted>
-      {/* Same layout as the Mouse tab's ball-scroll keys. */}
+      {/* Same layout as the Pointer tab's ball-scroll keys. */}
       <SettingsList className={styles.keys}>
         <SettingsRow stack>{keyRow("toggle")}</SettingsRow>
         <SettingsRow stack>{keyRow("hold")}</SettingsRow>

@@ -24,7 +24,7 @@ pub struct InputDeviceSettings {
     pub display_name: Option<String>,
     #[serde(default)]
     pub hidden: bool,
-    /// Mouse / trackball turned on the desk: clockwise degrees (0, 90, 180, 270).
+    /// Mouse / trackball / external trackpad turned on the desk: clockwise degrees (0, 90, 180, 270).
     #[serde(default)]
     pub rotation: u16,
     /// Mirror the cursor's horizontal / vertical motion (after rotating).
@@ -118,18 +118,37 @@ impl PointerTransform {
     }
 }
 
+/// Apple's Bluetooth / USB vendor ids. The only Apple pointing devices offered are external
+/// trackpads, which the HID helper must never take over.
+const fn is_apple(vid: u16) -> bool {
+    matches!(vid, 0x004c | 0x05ac)
+}
+
 impl Profile {
-    /// Every device whose motion the user turned or mirrored (Mouse tab).
+    /// Every mouse / trackball whose motion the user changed (Pointer tab), for the HID helper.
     pub fn pointer_transforms(&self) -> Vec<PointerTransform> {
-        self.input_device_settings
+        self.changed_devices(|vid| !is_apple(vid))
+    }
+
+    /// Every external trackpad whose motion the user changed (Pointer tab).
+    pub fn trackpad_transforms(&self) -> Vec<PointerTransform> {
+        self.changed_devices(is_apple)
+    }
+
+    fn changed_devices(&self, wanted: impl Fn(u16) -> bool) -> Vec<PointerTransform> {
+        let mut out: Vec<_> = self
+            .input_device_settings
             .iter()
             .filter_map(|(key, settings)| {
                 let (vid, pid) = key.split_once('-')?;
                 let transform =
                     PointerTransform::new(vid.parse().ok()?, pid.parse().ok()?, Some(settings));
-                transform.active().then_some(transform)
+                (transform.active() && wanted(transform.vid)).then_some(transform)
             })
-            .collect()
+            .collect();
+        // Map order varies: keep it stable so an unchanged profile compares equal.
+        out.sort_by_key(|t| (t.vid, t.pid));
+        out
     }
 
     /// This device's transform (identity when none).
@@ -165,5 +184,24 @@ impl Default for Profile {
             input_device_settings: HashMap::new(),
             device_trigger_overrides: HashMap::new(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{InputDeviceSettings, Profile};
+
+    #[test]
+    fn trackpads_never_reach_the_hid_helper() {
+        let mut profile = Profile::default();
+        let turned = || InputDeviceSettings { rotation: 90, ..Default::default() };
+        profile.input_device_settings.insert("76-613".into(), turned());
+        profile.input_device_settings.insert("1390-284".into(), turned());
+        let mice = profile.pointer_transforms();
+        assert_eq!(mice.len(), 1);
+        assert_eq!(mice[0].vid, 1390);
+        let trackpads = profile.trackpad_transforms();
+        assert_eq!(trackpads.len(), 1);
+        assert_eq!((trackpads[0].vid, trackpads[0].rotation), (76, 90));
     }
 }

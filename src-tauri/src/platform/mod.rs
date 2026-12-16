@@ -21,3 +21,4 @@ pub mod hid_helper;
 pub mod hid_macos;
 pub mod permissions;
 pub mod pointer_speed;
+pub mod trackpad_rotation;

@@ -1,4 +1,4 @@
-//! Mouse tab cursor speed / acceleration, applied by macOS itself per pointing device.
+//! Pointer tab cursor speed / acceleration, applied by macOS itself per pointing device.
 //!
 //! The HID event system accelerates pointer motion before any event tap sees it, so
 //! changing or warping events cannot change the cursor speed. Instead, like LinearMouse,
@@ -118,6 +118,7 @@ mod imp {
                             product_name: name,
                             vendor_id: vid as u16,
                             product_id: pid as u16,
+                            trackpad: false,
                         });
                     }
                 }
@@ -266,7 +267,7 @@ mod imp {
     }
 }
 
-/// A connected mouse / trackball (Mouse tab device list).
+/// A connected mouse, trackball or external trackpad (Pointer tab device list).
 #[derive(Debug, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PointingDevice {
@@ -274,6 +275,7 @@ pub struct PointingDevice {
     pub product_name: String,
     pub vendor_id: u16,
     pub product_id: u16,
+    pub trackpad: bool,
 }
 
 #[cfg(target_os = "macos")]

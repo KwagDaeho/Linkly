@@ -1,6 +1,6 @@
 export const ko = {
   tabTrigger: "트리거",
-  tabMouse: "마우스",
+  tabMouse: "포인터",
   deviceInfoButton: "디바이스 정보",
   deviceInfoTitle: "디바이스 정보",
   deviceInfoDisplayName: "표시 이름",
@@ -15,8 +15,9 @@ export const ko = {
   deviceTriggerProxyExhausted: "디바이스 트리거 중 키 하나로 바로 바뀌지 않는 동작은 전체 7개까지만 적용됩니다. 초과분은 동작하지 않습니다.",
   tabSystem: "시스템",
   triggerScopeCommon: "공통",
-  sectionMouse: "Mouse",
-  sectionTrackball: "Trackball",
+  sectionPointerDevices: "디바이스",
+  sectionPointerCommon: "일반",
+  sectionTrackball: "트랙볼",
   connected: "연결됨",
   waiting: "입력 대기 중",
   accessibilityTitle: "권한이 필요합니다",
@@ -56,8 +57,7 @@ export const ko = {
   ballScrollHold: "홀딩키",
   ballScrollShort: "볼 스크롤",
   rawButton: "버튼",
-  pointerScopeNote: "아래 설정은 연결된 모든 마우스·트랙볼에 적용됩니다 (트랙패드 제외).",
-  pointerRotationTitle: "커서 방향",
+  pointerScopeNote: "마우스와 트랙볼에 함께 적용됩니다. 트랙패드는 시스템 설정을 따릅니다.",
   pointerRotation: "회전",
   pointerApplying: "적용 중…",
   pointerScaleTitle: "포인터 속도 추가 배율",
@@ -65,7 +65,7 @@ export const ko = {
   pointerScaleY: "Y축",
   pointerFlipX: "좌우 반전",
   pointerFlipY: "상하 반전",
-  pointerRotationNone: "연결된 마우스·트랙볼이 없습니다.",
+  pointerDevicesNone: "연결된 마우스·트랙볼·외장 트랙패드가 없습니다.",
   pointerRotationNeedsHelper: "회전·반전·배율을 쓰려면 HID 헬퍼를 설치해야 합니다.",
   activatorInUse: "이미 {where}로 사용 중인 키입니다.\n다른 키를 눌러 주세요.",
   ballScrollToggleHelp:
@@ -125,7 +125,7 @@ export const ko = {
   secureMergeStatusSetup: "설정 필요",
   secureMergeStatusOptional: "설치 안 됨",
   secureMergeHint:
-    "드라이버와 헬퍼를 설치하면 다음 기능을 쓸 수 있습니다.\n· 여러 키보드 조합(예: 왼쪽 키보드의 Shift + 오른쪽 키보드의 숫자)이 비밀번호 입력 중에도 동작\n· 마우스 탭의 커서 방향: 마우스·트랙볼 회전, 좌우·상하 반전, X·Y축 속도 배율\n관리자 암호 입력이 필요합니다.",
+    "드라이버와 헬퍼를 설치하면 다음 기능을 쓸 수 있습니다.\n· 여러 키보드 조합(예: 왼쪽 키보드의 Shift + 오른쪽 키보드의 숫자)이 비밀번호 입력 중에도 동작\n· 포인터 탭의 기기별 설정: 마우스·트랙볼 회전, 좌우·상하 반전, X·Y축 속도 배율\n관리자 암호 입력이 필요합니다.",
   secureMergePromptTitle: "여러 키보드가 연결되어 있습니다",
   secureMergePromptBody:
     "현재 상태로는 비밀번호 입력 시, 여러 키보드를 사용한 조합(예: 왼쪽 키보드의 Shift + 오른쪽 키보드의 숫자)이 동작하지 않습니다.\n비밀번호 입력 시에도 입력한 키가 정상적으로 조합되도록 드라이버 및 헬퍼의 설치가 필요합니다.\n관리자 암호 입력이 필요합니다.\n나중에 시스템 탭 → HID 헬퍼에서도 설정할 수 있습니다.",

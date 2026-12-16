@@ -31,10 +31,12 @@ pub fn button_catalog() -> Vec<serde_json::Value> {
         .collect()
 }
 
-/// Mice and trackballs connected now (Mouse tab rotation list).
+/// Mice, trackballs and external trackpads connected now (Pointer tab rotation list).
 #[tauri::command]
 pub fn list_pointing_devices() -> Vec<crate::platform::pointer_speed::PointingDevice> {
-    crate::platform::pointer_speed::mice()
+    let mut devices = crate::platform::pointer_speed::mice();
+    devices.extend(crate::platform::trackpad_rotation::trackpads());
+    devices
 }
 
 #[tauri::command]

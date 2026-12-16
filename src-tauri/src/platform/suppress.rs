@@ -198,7 +198,7 @@ const FIELD_SCROLL_PHASE: u32 = 99;
 /// `kCGEventSourceUnixProcessID`.
 const FIELD_SOURCE_PID: u32 = 41;
 
-/// Mouse tab scroll speed / invert, applied to every mouse's wheel here.
+/// Pointer tab scroll speed / invert, applied to every mouse's wheel here.
 static WHEEL: parking_lot::Mutex<(f64, f64, bool, bool)> =
     parking_lot::Mutex::new((1.0, 1.0, false, false));
 

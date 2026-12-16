@@ -59,6 +59,7 @@ export type ProfileGestureMutations = {
 
 export type ProfileSettingsMutations = {
   setStartMinimized: (startMinimized: boolean) => Promise<void>;
+  setHideMenuBarIcon: (hideMenuBarIcon: boolean) => Promise<void>;
 };
 
 export type ProfileDeviceMutations = {

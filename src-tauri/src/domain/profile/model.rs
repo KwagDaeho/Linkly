@@ -73,6 +73,9 @@ pub struct Profile {
     /// Launch with the main window hidden (menu bar / tray only).
     #[serde(default)]
     pub start_minimized: bool,
+    /// No menu bar icon; the window comes back from the Dock or Finder.
+    #[serde(default)]
+    pub hide_menu_bar_icon: bool,
     /// Hold duration before long-press fires (ms).
     #[serde(default = "default_long_press_ms")]
     pub long_press_ms: u64,
@@ -180,6 +183,7 @@ impl Default for Profile {
             button_mappings: Vec::new(),
             enabled: true,
             start_minimized: false,
+            hide_menu_bar_icon: false,
             long_press_ms: default_long_press_ms(),
             input_device_settings: HashMap::new(),
             device_trigger_overrides: HashMap::new(),

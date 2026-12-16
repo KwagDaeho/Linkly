@@ -108,6 +108,11 @@ export const useProfileMutations = (
         await persist({ ...profile, startMinimized });
       }
     },
+    setHideMenuBarIcon: async (hideMenuBarIcon) => {
+      if (profile !== null) {
+        await persist({ ...profile, hideMenuBarIcon });
+      }
+    },
   };
 
   const devices: ProfileMutations["devices"] = {

@@ -95,6 +95,8 @@ export type Profile = {
   enabled: boolean;
   /** Launch with window closed; stay in menu bar (like Cmd+W). */
   startMinimized?: boolean;
+  /** No menu bar icon (the app keeps running). */
+  hideMenuBarIcon?: boolean;
   /** Hold duration before long-press fires (ms). */
   longPressMs?: number;
   /** Per-device UI meta (key = `${vendorId}-${productId}`). */

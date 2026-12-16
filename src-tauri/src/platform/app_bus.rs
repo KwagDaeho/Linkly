@@ -1,6 +1,7 @@
 //! Shared Tauri app handle for HID / event-tap threads.
 
 use serde::Serialize;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
 use tauri::{AppHandle, Emitter};
 
@@ -50,6 +51,28 @@ pub fn set_tray_tooltip(text: &str) {
             }
         });
     }
+}
+
+/// Show / hide the menu bar icon (System tab). The app keeps running either way.
+pub fn sync_tray_visible(visible: bool) {
+    static SHOWN: AtomicBool = AtomicBool::new(true);
+    let Some(app) = APP.get() else {
+        return;
+    };
+    // Only on a change: showing it again creates a new status item.
+    if SHOWN.swap(visible, Ordering::SeqCst) == visible {
+        return;
+    }
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if let Some(tray) = handle.tray_by_id("main") {
+            if let Err(err) = tray.set_visible(visible) {
+                log::warn!("menu bar icon visible={visible}: {err}");
+            } else {
+                log::info!("menu bar icon visible={visible}");
+            }
+        }
+    });
 }
 
 pub fn run_on_main<F>(f: F)

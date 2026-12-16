@@ -22,6 +22,7 @@ pub fn save_profile(state: State<'_, AppState>, profile: Profile) -> Result<(), 
 pub fn apply_profile(engine: &Engine, profile: Profile) -> Result<(), String> {
     profile_store::save_profile(&profile)?;
     engine.set_profile(profile.clone());
+    crate::platform::app_bus::sync_tray_visible(!profile.hide_menu_bar_icon);
     ball_scroll::sync_from_profile(&profile);
     crate::domain::gesture::sync_from_profile(&profile);
     custom_mapping::sync_from_profile(&profile, None);

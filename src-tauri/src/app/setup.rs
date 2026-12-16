@@ -76,7 +76,14 @@ fn install_app_menu(app: &App) -> Result<(), Box<dyn std::error::Error>> {
             &PredefinedMenuItem::select_all(app, None)?,
         ],
     )?;
-    let menu = Menu::with_items(app, &[&app_menu, &edit_menu])?;
+    // ⌘W closes the front window only; the main one just hides (see `CloseRequested`).
+    let window_menu = Submenu::with_items(
+        app,
+        "Window",
+        true,
+        &[&PredefinedMenuItem::close_window(app, None)?],
+    )?;
+    let menu = Menu::with_items(app, &[&app_menu, &edit_menu, &window_menu])?;
     app.set_menu(menu)?;
     Ok(())
 }
@@ -148,6 +155,7 @@ pub fn setup_app(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
             }
         })
         .build(app)?;
+    crate::platform::app_bus::sync_tray_visible(!profile.hide_menu_bar_icon);
 
     // After a permission relaunch the user is looking at the window — keep it visible.
     let relaunched = std::env::args().any(|arg| arg == crate::constants::RELAUNCH_ARG);

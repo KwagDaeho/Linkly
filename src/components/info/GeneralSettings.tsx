@@ -33,6 +33,15 @@ export const GeneralSettings = () => {
             {i18n.startMinimized}
           </Toggle>
         </SettingsRow>
+        <SettingsRow>
+          <Toggle
+            variant="labelFirst"
+            checked={profile.hideMenuBarIcon !== true}
+            onChange={(shown) => void settings.setHideMenuBarIcon(!shown)}
+          >
+            {i18n.showMenuBarIcon}
+          </Toggle>
+        </SettingsRow>
       </SettingsList>
     </Panel>
   );

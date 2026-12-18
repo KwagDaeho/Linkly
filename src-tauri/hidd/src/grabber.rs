@@ -38,6 +38,8 @@ struct Device {
     report: Vec<u8>,
     /// Fractions left over by the extra multipliers (carried into the next motion).
     carry: (f64, f64),
+    /// Same for the scroll multipliers (pan, wheel).
+    scroll_carry: (f64, f64),
 }
 
 #[derive(Default)]
@@ -240,6 +242,7 @@ extern "C" fn on_match(_: *mut c_void, _: IOReturn, _: *mut c_void, device: IOHI
             buttons: 0,
             report: vec![0; report_size],
             carry: (0.0, 0.0),
+            scroll_carry: (0.0, 0.0),
         },
     );
     log::info!("{} attached {}", if pointer { "mouse" } else { "keyboard" }, id.key());
@@ -367,7 +370,8 @@ extern "C" fn on_pointer_value(_: *mut c_void, _: IOReturn, sender: *mut c_void,
         return;
     }
     let (x, y) = grab.apply(dx, dy);
-    let (x, y) = scale(sender as usize, grab.scales(), x, y);
+    let (x, y) = scale(sender as usize, grab.scales(), x, y, false);
+    let (pan, wheel) = scale(sender as usize, grab.scroll_factors(), pan, wheel, true);
     // One report's X, Y, wheel arrive as separate values; macOS accelerates by the time
     // between events, so they go out together once the run loop has delivered them all.
     let mut pending = PENDING.lock();
@@ -379,8 +383,9 @@ extern "C" fn on_pointer_value(_: *mut c_void, _: IOReturn, sender: *mut c_void,
     pending.dirty = true;
 }
 
-/// Multiply screen motion, carrying fractions per device so slow motion is not lost.
-fn scale(device: usize, (sx, sy): (f64, f64), x: i64, y: i64) -> (i64, i64) {
+/// Multiply screen motion (or pan / wheel when `scroll`), carrying fractions per device so
+/// slow motion is not lost.
+fn scale(device: usize, (sx, sy): (f64, f64), x: i64, y: i64, scroll: bool) -> (i64, i64) {
     if sx == 1.0 && sy == 1.0 {
         return (x, y);
     }
@@ -388,10 +393,11 @@ fn scale(device: usize, (sx, sy): (f64, f64), x: i64, y: i64) -> (i64, i64) {
     let Some(dev) = devices.get_mut(&device) else {
         return (x, y);
     };
-    let fx = x as f64 * sx + dev.carry.0;
-    let fy = y as f64 * sy + dev.carry.1;
+    let carry = if scroll { &mut dev.scroll_carry } else { &mut dev.carry };
+    let fx = x as f64 * sx + carry.0;
+    let fy = y as f64 * sy + carry.1;
     let (ox, oy) = (fx.trunc(), fy.trunc());
-    dev.carry = (fx - ox, fy - oy);
+    *carry = (fx - ox, fy - oy);
     (ox as i64, oy as i64)
 }
 

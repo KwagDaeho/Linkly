@@ -22,6 +22,14 @@ fn turn(rotation: u16, x: f64, y: f64) -> (f64, f64) {
     }
 }
 
+/// Scroll on screen: rotate, then the extra scroll speeds and reversals (relative to the
+/// macOS direction; Linkly's common scroll settings never touch trackpads).
+fn scroll_step(t: &PointerTransform, x: f64, y: f64) -> (f64, f64) {
+    let (x, y) = turn(t.rotation, x, y);
+    let (fx, fy) = t.scroll_factors();
+    (x * fx, y * fy)
+}
+
 /// Cursor step on screen: rotate, flip, then the extra axis speeds (the helper's order).
 fn cursor_step(t: &PointerTransform, x: f64, y: f64) -> (f64, f64) {
     let (x, y) = turn(t.rotation, x, y);
@@ -80,7 +88,7 @@ mod imp {
     use core_graphics::geometry::{CGPoint, CGRect};
     use parking_lot::Mutex;
 
-    use super::{cursor_step, turn, turn_mask, turn_swipe};
+    use super::{cursor_step, scroll_step, turn, turn_mask, turn_swipe};
     use crate::domain::profile::PointerTransform;
     use crate::platform::pointer_speed::PointingDevice;
 
@@ -163,6 +171,10 @@ mod imp {
     const FIELD_SCROLL_CONTINUOUS: u32 = 88;
     const FIELD_SCROLL_PHASE: u32 = 99;
     const FIELD_SCROLL_MOMENTUM: u32 = 123;
+    /// `NSEvent.isDirectionInvertedFromDevice` (macOS "natural scrolling" sets it). Apps
+    /// that follow the fingers (swipe between pages, rubber-banding) undo the inversion
+    /// with it, so a reversed scroll must flip it too or those gestures turn around.
+    const FIELD_SCROLL_INVERTED: u32 = 137;
     /// (horizontal, vertical); line deltas first, writing them resets the finer ones.
     const FIELDS_SCROLL: [(u32, u32); 3] = [(12, 11), (94, 93), (97, 96)];
     const FIELD_GESTURE_HID_TYPE: u32 = 110;
@@ -478,13 +490,23 @@ mod imp {
         IOHIDEventSetFloatValue(hid, fy, y);
     }
 
-    /// Events only a trackpad produces (phased scrolls, swipes).
-    unsafe fn gesture_rotation(event: Event) -> Option<u16> {
-        let transform = transform_of(match source_of(sender_of(event)) {
+    /// The trackpad behind events only a trackpad produces (phased scrolls, swipes).
+    unsafe fn gesture_transform(event: Event) -> Option<PointerTransform> {
+        transform_of(match source_of(sender_of(event)) {
             Some(source @ Source::Trackpad(_)) => source,
             Some(Source::Other) | None => touched(),
-        })?;
+        })
+    }
+
+    unsafe fn gesture_rotation(event: Event) -> Option<u16> {
+        let transform = gesture_transform(event)?;
         (transform.rotation != 0).then_some(transform.rotation)
+    }
+
+    /// The trackpad's scroll mapping, or None when it leaves scrolls alone.
+    unsafe fn scroll_transform(event: Event) -> Option<PointerTransform> {
+        let t = gesture_transform(event)?;
+        (t.rotation != 0 || t.scroll_factors() != (1.0, 1.0)).then_some(t)
     }
 
     struct Cursor {
@@ -558,10 +580,10 @@ mod imp {
         set_pair(event, (FIELD_DELTA_X, FIELD_DELTA_Y), step);
     }
 
-    unsafe fn turn_hid_scroll(event: Event, rotation: u16) -> bool {
+    unsafe fn map_hid_scroll(event: Event, f: impl Fn(f64, f64) -> (f64, f64) + Copy) -> bool {
         edit_hid(event, |hid, kind| {
             if kind == HID_SCROLL {
-                map_hid_pair(hid, kind, 0, |x, y| turn(rotation, x, y));
+                map_hid_pair(hid, kind, 0, f);
             }
         })
     }
@@ -574,19 +596,29 @@ mod imp {
         {
             return;
         }
-        let Some(rotation) = gesture_rotation(event) else {
+        let Some(t) = scroll_transform(event) else {
             return;
         };
-        turn_scroll_fields(event, rotation);
+        map_scroll_fields(event, move |x, y| scroll_step(&t, x, y));
+        // One flag for both axes: follow the horizontal one, which the finger-following
+        // gestures (swipe between pages) use.
+        if t.invert_scroll_x {
+            let inverted = CGEventGetIntegerValueField(event, FIELD_SCROLL_INVERTED) != 0;
+            CGEventSetIntegerValueField(event, FIELD_SCROLL_INVERTED, i64::from(!inverted));
+        }
     }
 
     pub(super) unsafe fn turn_scroll_fields(event: Event, rotation: u16) {
+        map_scroll_fields(event, move |x, y| turn(rotation, x, y));
+    }
+
+    unsafe fn map_scroll_fields(event: Event, f: impl Fn(f64, f64) -> (f64, f64) + Copy) {
         // Read first: attaching the HID event may rewrite the fields.
         let turned = FIELDS_SCROLL.map(|fields| {
             let (x, y) = pair(event, fields);
-            turn(rotation, x, y)
+            f(x, y)
         });
-        if turn_hid_scroll(event, rotation) {
+        if map_hid_scroll(event, f) {
             for (fields, value) in FIELDS_SCROLL.into_iter().zip(turned) {
                 set_pair(event, fields, value);
             }
@@ -598,12 +630,12 @@ mod imp {
         if CGEventGetIntegerValueField(event, FIELD_GESTURE_HID_TYPE) != i64::from(HID_SCROLL) {
             return;
         }
-        let Some(rotation) = gesture_rotation(event) else {
+        let Some(t) = scroll_transform(event) else {
             return;
         };
         let (x, y) = pair(event, FIELD_GESTURE_SCROLL);
-        if turn_hid_scroll(event, rotation) {
-            set_pair(event, FIELD_GESTURE_SCROLL, turn(rotation, x, y));
+        if map_hid_scroll(event, move |x, y| scroll_step(&t, x, y)) {
+            set_pair(event, FIELD_GESTURE_SCROLL, scroll_step(&t, x, y));
         }
     }
 
@@ -790,7 +822,7 @@ pub fn trackpads() -> Vec<crate::platform::pointer_speed::PointingDevice> {
 
 #[cfg(test)]
 mod tests {
-    use super::{cursor_step, turn, turn_mask, turn_swipe, HORIZONTAL, VERTICAL};
+    use super::{cursor_step, scroll_step, turn, turn_mask, turn_swipe, HORIZONTAL, VERTICAL};
     use crate::domain::profile::PointerTransform;
 
     #[test]
@@ -812,10 +844,19 @@ mod tests {
             flip_y: false,
             scale_x: 2.0,
             scale_y: 3.0,
+            scroll_x: 1.0,
+            scroll_y: 1.0,
+            invert_scroll_x: false,
+            invert_scroll_y: false,
         };
         // Device up → screen right, flipped to left, at the X speed.
         assert_eq!(cursor_step(&t, 0.0, -1.0), (-2.0, 0.0));
         assert_eq!(cursor_step(&t, 1.0, 0.0).1, 3.0);
+        // Scrolls turn but ignore the cursor flips / speeds; they take their own.
+        assert_eq!(scroll_step(&t, 0.0, -1.0), (1.0, 0.0));
+        let scroll = PointerTransform { scroll_y: 2.0, invert_scroll_x: true, ..t };
+        assert_eq!(scroll_step(&scroll, 0.0, -1.0), (-1.0, 0.0));
+        assert_eq!(scroll_step(&scroll, 1.0, 0.0), (0.0, 2.0));
     }
 
     #[test]

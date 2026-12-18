@@ -119,10 +119,27 @@ export type InputDeviceSettings = {
   /** Extra horizontal / vertical cursor multipliers on top of the speed (1–5×). */
   scaleX?: number;
   scaleY?: number;
+  /** Extra horizontal / vertical scroll multipliers on top of the common speed (1–5×). */
+  scrollScaleX?: number;
+  scrollScaleY?: number;
+  /** Scroll this device the opposite way of the common invert setting. */
+  invertScrollX?: boolean;
+  invertScrollY?: boolean;
 };
 
 export type PointerTransformPatch = Partial<
-  Pick<InputDeviceSettings, "rotation" | "flipX" | "flipY" | "scaleX" | "scaleY">
+  Pick<
+    InputDeviceSettings,
+    | "rotation"
+    | "flipX"
+    | "flipY"
+    | "scaleX"
+    | "scaleY"
+    | "scrollScaleX"
+    | "scrollScaleY"
+    | "invertScrollX"
+    | "invertScrollY"
+  >
 >;
 
 export type PointerRotation = 0 | 90 | 180 | 270;

@@ -23,6 +23,8 @@ interface ModalProps {
   wide?: boolean;
   compact?: boolean;
   plainBackdrop?: boolean;
+  /** Extra class on the backdrop (e.g. a fade). */
+  backdropClassName?: string;
   nested?: boolean;
   className?: string;
   tabIndex?: number;
@@ -71,7 +73,7 @@ export const Modal = forwardRef<HTMLDivElement, ModalProps>((props, ref) => {
 
   const modal = (
     <div
-      className={backdropClass}
+      className={cx(backdropClass, props.backdropClassName)}
       role="presentation"
       onClick={props.onBackdropClick}
     >

@@ -483,9 +483,14 @@ pub(crate) fn run(
                     }
 
                     if !ball_scroll_on {
+                        // This device's extra scroll speed / reversal (wheel and tilt
+                        // pan only, not scrolls fired by buttons).
+                        let (device_sx, device_sy) = profile_snap
+                            .pointer_transform(info.vendor_id, info.product_id)
+                            .scroll_factors();
                         if parsed.wheel != 0 {
                             suppress::arm_catalog_scroll_echo_suppress();
-                            scroll_dy_notches += parsed.wheel as f64;
+                            scroll_dy_notches += parsed.wheel as f64 * device_sy;
                         }
                         if parsed.pan != 0 {
                             let side = if parsed.pan < 0 {
@@ -497,7 +502,7 @@ pub(crate) fn run(
                             suppress::arm_catalog_scroll_echo_suppress();
                             if tilt_uses_pan_stream(&binding) {
                                 scroll_dx_notches +=
-                                    tilt_pan_stream_dx_notches(&binding, parsed.pan);
+                                    tilt_pan_stream_dx_notches(&binding, parsed.pan) * device_sx;
                             }
                         }
 

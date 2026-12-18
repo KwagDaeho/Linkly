@@ -59,6 +59,16 @@ pub struct PointerGrab {
     pub scale_x: u16,
     #[serde(default)]
     pub scale_y: u16,
+    /// Extra pan (horizontal) / wheel (vertical) multipliers in hundredths (0 means 1×).
+    #[serde(default)]
+    pub scroll_x: u16,
+    #[serde(default)]
+    pub scroll_y: u16,
+    /// Reverse the pan / wheel (Linkly's common scroll invert is applied on top).
+    #[serde(default)]
+    pub invert_scroll_x: bool,
+    #[serde(default)]
+    pub invert_scroll_y: bool,
 }
 
 impl PointerGrab {
@@ -69,6 +79,10 @@ impl PointerGrab {
             || self.flip_y
             || self.scale_x > 100
             || self.scale_y > 100
+            || self.scroll_x > 100
+            || self.scroll_y > 100
+            || self.invert_scroll_x
+            || self.invert_scroll_y
     }
 
     /// Device motion → screen motion, before the extra multipliers.
@@ -81,6 +95,15 @@ impl PointerGrab {
     pub fn scales(&self) -> (f64, f64) {
         let factor = |s: u16| if s == 0 { 1.0 } else { f64::from(s) / 100.0 };
         (factor(self.scale_x), factor(self.scale_y))
+    }
+
+    /// Pan / wheel multipliers, negative when reversed.
+    pub fn scroll_factors(&self) -> (f64, f64) {
+        let factor = |s: u16, invert: bool| {
+            let f = if s == 0 { 1.0 } else { f64::from(s) / 100.0 };
+            if invert { -f } else { f }
+        };
+        (factor(self.scroll_x, self.invert_scroll_x), factor(self.scroll_y, self.invert_scroll_y))
     }
 }
 
@@ -184,6 +207,9 @@ mod tests {
         let scaled = PointerGrab { scale_x: 250, ..grab(0, false, false) };
         assert!(scaled.active());
         assert_eq!(scaled.scales(), (2.5, 1.0));
+        let scroll = PointerGrab { scroll_y: 200, invert_scroll_x: true, ..grab(0, false, false) };
+        assert!(scroll.active());
+        assert_eq!(scroll.scroll_factors(), (-1.0, 2.0));
         let legacy: PointerGrab =
             serde_json::from_str(r#"{"device":{"vid":1,"pid":2},"rotation":90}"#).unwrap();
         assert_eq!(legacy, grab(90, false, false));

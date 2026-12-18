@@ -3,7 +3,7 @@ import { useState } from "react";
 import { MultiKeyboardSetupModal } from "@/components/info/MultiKeyboardSetupModal";
 import { SegmentTabs } from "@/components/layout/SegmentTabs";
 import { SlidePages } from "@/components/layout/SlidePages";
-import { Accordion } from "@/components/ui";
+import { Accordion, Modal } from "@/components/ui";
 import { applySavedOrder } from "@/domain/list/dragReorder";
 import { deviceDisplayName } from "@/domain/profile/triggerScope";
 import { usePrefs, useProfileCtx } from "@/hooks";
@@ -11,6 +11,7 @@ import { useMultiKeyboardSetup } from "@/hooks/useMultiKeyboardSetup";
 import { usePointerApplyState } from "@/hooks/usePointerApplyState";
 import { usePointingDevices } from "@/hooks/usePointingDevices";
 import { useDeviceTabOrder } from "@/hooks/useDeviceTabOrder";
+import { useFadePresence } from "@/hooks/useFadePresence";
 import { POINTER_TAB_ORDER_KEY } from "@/constants/storage";
 import { accordionStateId } from "@/services/accordionState";
 
@@ -21,6 +22,8 @@ import { PointerScrollPanel } from "./PointerScrollPanel";
 import * as styles from "./PointerScrollPanel.css";
 
 const COMMON = "common";
+/** Matches the overlay transition in PointerScrollPanel.css. */
+const FADE_MS = 180;
 
 /** Pointer & scroll: common settings, then one tab per connected device (like single triggers). */
 export const PointerSettingsSection = () => {
@@ -31,6 +34,8 @@ export const PointerSettingsSection = () => {
   const apply = usePointerApplyState(helper.status?.connected === true);
   const [selected, setSelected] = useState(COMMON);
   const [tabOrder, setTabOrder] = useDeviceTabOrder(POINTER_TAB_ORDER_KEY);
+  const applying = connected.some((device) => apply.applying(device.deviceKey));
+  const overlay = useFadePresence(applying, FADE_MS);
   if (profile === null) {
     return null;
   }
@@ -49,20 +54,24 @@ export const PointerSettingsSection = () => {
   );
   const tabs = [...unordered].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
   const active = tabs.some((tab) => tab.id === selected) ? selected : COMMON;
-  const applying = connected.some((device) => apply.applying(device.deviceKey));
 
   return (
     <>
+      {overlay.mounted ? (
+        <Modal
+          portal
+          compact
+          className={styles.applyingDialog}
+          backdropClassName={overlay.visible ? styles.fadeShown : styles.fadeHidden}
+        >
+          <span className={styles.applying} role="status">
+            <span className={styles.spinnerLarge} aria-hidden />
+            {i18n.pointerApplying}
+          </span>
+        </Modal>
+      ) : null}
       <Accordion
         label={i18n.pointerScroll}
-        status={
-          applying ? (
-            <span className={styles.applying} role="status">
-              <span className={styles.spinner} aria-hidden />
-              {i18n.pointerApplying}
-            </span>
-          ) : null
-        }
         defaultOpen={false}
         stateKey={accordionStateId.mousePointerScroll}
       >

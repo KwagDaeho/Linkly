@@ -37,6 +37,16 @@ pub struct InputDeviceSettings {
     pub scale_x: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scale_y: Option<f64>,
+    /// Extra horizontal / vertical scroll multipliers on top of the common speed (1–5×).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scroll_scale_x: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scroll_scale_y: Option<f64>,
+    /// Scroll this device the opposite way of the common invert setting.
+    #[serde(default)]
+    pub invert_scroll_x: bool,
+    #[serde(default)]
+    pub invert_scroll_y: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -96,6 +106,11 @@ pub struct PointerTransform {
     /// Extra screen-axis multipliers (1–5).
     pub scale_x: f64,
     pub scale_y: f64,
+    /// Extra scroll multipliers (1–5) and reversals, on top of the common scroll settings.
+    pub scroll_x: f64,
+    pub scroll_y: f64,
+    pub invert_scroll_x: bool,
+    pub invert_scroll_y: bool,
 }
 
 impl PointerTransform {
@@ -109,6 +124,10 @@ impl PointerTransform {
             flip_y: settings.is_some_and(|s| s.flip_y),
             scale_x: scale(settings.and_then(|s| s.scale_x)),
             scale_y: scale(settings.and_then(|s| s.scale_y)),
+            scroll_x: scale(settings.and_then(|s| s.scroll_scale_x)),
+            scroll_y: scale(settings.and_then(|s| s.scroll_scale_y)),
+            invert_scroll_x: settings.is_some_and(|s| s.invert_scroll_x),
+            invert_scroll_y: settings.is_some_and(|s| s.invert_scroll_y),
         }
     }
 
@@ -118,6 +137,16 @@ impl PointerTransform {
             || self.flip_y
             || self.scale_x > 1.0
             || self.scale_y > 1.0
+            || self.scroll_x > 1.0
+            || self.scroll_y > 1.0
+            || self.invert_scroll_x
+            || self.invert_scroll_y
+    }
+
+    /// Horizontal / vertical scroll multipliers for this device, negative when reversed.
+    pub fn scroll_factors(&self) -> (f64, f64) {
+        let signed = |f: f64, invert: bool| if invert { -f } else { f };
+        (signed(self.scroll_x, self.invert_scroll_x), signed(self.scroll_y, self.invert_scroll_y))
     }
 }
 

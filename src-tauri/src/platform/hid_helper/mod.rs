@@ -26,6 +26,10 @@ fn grab(t: &crate::domain::profile::PointerTransform) -> protocol::PointerGrab {
         flip_y: t.flip_y,
         scale_x: hundredths(t.scale_x),
         scale_y: hundredths(t.scale_y),
+        scroll_x: hundredths(t.scroll_x),
+        scroll_y: hundredths(t.scroll_y),
+        invert_scroll_x: t.invert_scroll_x,
+        invert_scroll_y: t.invert_scroll_y,
     }
 }
 

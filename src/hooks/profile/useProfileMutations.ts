@@ -135,6 +135,14 @@ export const useProfileMutations = (
           ...("scaleY" in patch
             ? { scaleY: patch.scaleY === 1 ? undefined : patch.scaleY }
             : {}),
+          ...("scrollScaleX" in patch
+            ? { scrollScaleX: patch.scrollScaleX === 1 ? undefined : patch.scrollScaleX }
+            : {}),
+          ...("scrollScaleY" in patch
+            ? { scrollScaleY: patch.scrollScaleY === 1 ? undefined : patch.scrollScaleY }
+            : {}),
+          ...("invertScrollX" in patch ? { invertScrollX: patch.invertScrollX || undefined } : {}),
+          ...("invertScrollY" in patch ? { invertScrollY: patch.invertScrollY || undefined } : {}),
         }),
       );
     },

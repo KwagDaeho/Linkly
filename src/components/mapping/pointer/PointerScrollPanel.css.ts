@@ -12,12 +12,27 @@ const spin = keyframes({ to: { transform: "rotate(360deg)" } });
 export const applying = style({
   display: "inline-flex",
   alignItems: "center",
-  gap: "0.375rem",
-  fontSize: "0.78rem",
-  fontWeight: 500,
-  color: "var(--muted)",
+  gap: "0.75rem",
+  fontSize: "0.95rem",
+  fontWeight: 600,
+  color: "var(--ink)",
   flexShrink: 0,
 });
+
+/** Centered "applying" overlay (blocks the panel until the helper confirms). */
+export const applyingDialog = style({
+  width: "auto",
+  minWidth: "11rem",
+  placeItems: "center",
+  padding: "1.25rem 1.75rem",
+});
+
+/** Applying overlay fade (180 ms, see FADE_MS). */
+export const fadeHidden = style({
+  opacity: 0,
+  transition: "opacity 180ms ease",
+});
+export const fadeShown = style([fadeHidden, { opacity: 1 }]);
 
 export const spinner = style({
   width: "0.8rem",
@@ -27,6 +42,8 @@ export const spinner = style({
   borderTopColor: "var(--accent)",
   animation: `${spin} 0.7s linear infinite`,
 });
+
+export const spinnerLarge = style([spinner, { width: "1.5rem", height: "1.5rem", borderWidth: 3 }]);
 
 /** Label column sized to the longest label, controls right after it. */
 export const deviceGrid = style({
@@ -44,9 +61,19 @@ export const deviceLabel = style({
 
 export const deviceLabelNested = style([deviceLabel, { paddingLeft: "0.875rem" }]);
 
+/** Short explanation after a subheading (same line). */
+export const groupHint = style({
+  marginLeft: "0.5rem",
+  fontSize: "0.78rem",
+  fontWeight: 400,
+});
+
 /** Full-width subheading inside the device grid. */
 export const deviceGroup = style({
   gridColumn: "1 / -1",
+  // Zero width: a long heading (with its hint) must not widen the label column.
+  width: 0,
+  whiteSpace: "nowrap",
   marginTop: "0.375rem",
   fontSize: "0.86rem",
   fontWeight: 600,

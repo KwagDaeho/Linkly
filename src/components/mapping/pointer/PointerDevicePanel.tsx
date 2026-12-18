@@ -10,11 +10,21 @@ import { setupReady } from "@/domain/input/multiKeyboardSetup";
 import { deviceSettingsOf } from "@/domain/profile/triggerScope";
 import { usePrefs, useProfileCtx } from "@/hooks";
 import type { useMultiKeyboardSetup } from "@/hooks/useMultiKeyboardSetup";
-import type { InputDeviceSettings, PointerTransformPatch, PointingDevice } from "@/types";
+import type {
+  InputDeviceSettings,
+  PointerTransformPatch,
+  PointingDevice,
+} from "@/types";
 
 import { DeviceInfoModal } from "../button/DeviceInfoModal";
 import * as panelStyles from "../mappingPanel.css";
-import { Field, FieldGrid, FieldGroup, multiplier, ReleaseSlider } from "./PointerFields";
+import {
+  Field,
+  FieldGrid,
+  FieldGroup,
+  multiplier,
+  ReleaseSlider,
+} from "./PointerFields";
 import * as styles from "./PointerScrollPanel.css";
 
 const transformed = (settings: InputDeviceSettings): boolean =>
@@ -22,11 +32,16 @@ const transformed = (settings: InputDeviceSettings): boolean =>
   settings.flipX === true ||
   settings.flipY === true ||
   (settings.scaleX ?? 1) > 1 ||
-  (settings.scaleY ?? 1) > 1;
+  (settings.scaleY ?? 1) > 1 ||
+  (settings.scrollScaleX ?? 1) > 1 ||
+  (settings.scrollScaleY ?? 1) > 1 ||
+  settings.invertScrollX === true ||
+  settings.invertScrollY === true;
 
 /**
- * One connected device: rotation, flips and axis multipliers. Mice and trackballs are
- * replayed by the HID helper; trackpads are turned by Linkly itself.
+ * One connected device: orientation, extra pointer speed, extra scroll speed and
+ * reversal. Mice and trackballs are replayed by the HID helper (scroll on top of Common);
+ * trackpads are turned by Linkly itself (scroll on top of macOS).
  */
 export const PointerDevicePanel = ({
   device,
@@ -53,7 +68,8 @@ export const PointerDevicePanel = ({
       onChanged(device.deviceKey);
     }
   };
-  const scaleField = (label: string, key: "scaleX" | "scaleY") => (
+  type ScaleKey = "scaleX" | "scaleY" | "scrollScaleX" | "scrollScaleY";
+  const scaleField = (label: string, key: ScaleKey) => (
     <Field label={label} nested>
       <ReleaseSlider
         label={label}
@@ -69,7 +85,11 @@ export const PointerDevicePanel = ({
   return (
     <Panel variant="plain">
       <div className={panelStyles.toolbar}>
-        <Button variant="ghost" className={panelStyles.addButton} onClick={() => setInfoOpen(true)}>
+        <Button
+          variant="ghost"
+          className={panelStyles.addButton}
+          onClick={() => setInfoOpen(true)}
+        >
           {i18n.deviceInfoButton}
         </Button>
       </div>
@@ -79,7 +99,8 @@ export const PointerDevicePanel = ({
         </Muted>
       ) : null}
       <FieldGrid>
-        <Field label={i18n.pointerRotation}>
+        <FieldGroup>{i18n.pointerOrientationTitle}</FieldGroup>
+        <Field label={i18n.pointerRotation} nested>
           <span className={styles.rotationChoices} role="radiogroup">
             {POINTER_ROTATIONS.map((choice) => (
               <Button
@@ -95,30 +116,67 @@ export const PointerDevicePanel = ({
             ))}
           </span>
         </Field>
-        <Field label={i18n.pointerFlipX}>
-          <Toggle checked={settings.flipX === true} onChange={(flipX) => set({ flipX })} />
+        <Field label={i18n.pointerFlipX} nested>
+          <Toggle
+            checked={settings.flipX === true}
+            onChange={(flipX) => set({ flipX })}
+          />
         </Field>
-        <Field label={i18n.pointerFlipY}>
-          <Toggle checked={settings.flipY === true} onChange={(flipY) => set({ flipY })} />
+        <Field label={i18n.pointerFlipY} nested>
+          <Toggle
+            checked={settings.flipY === true}
+            onChange={(flipY) => set({ flipY })}
+          />
         </Field>
         <FieldGroup>{i18n.pointerScaleTitle}</FieldGroup>
         {scaleField(i18n.pointerScaleX, "scaleX")}
         {scaleField(i18n.pointerScaleY, "scaleY")}
+        <FieldGroup>{i18n.scrollScaleTitle}</FieldGroup>
+        {scaleField(i18n.pointerScaleX, "scrollScaleX")}
+        {scaleField(i18n.pointerScaleY, "scrollScaleY")}
+        <FieldGroup>
+          {i18n.scrollInvertTitle}
+          <Muted as="span" className={styles.groupHint}>
+            {device.trackpad
+              ? i18n.trackpadScrollInvertHint
+              : i18n.deviceScrollInvertHint}
+          </Muted>
+        </FieldGroup>
+        <Field label={i18n.pointerScaleX} nested>
+          <Toggle
+            checked={settings.invertScrollX === true}
+            onChange={(invertScrollX) => set({ invertScrollX })}
+          />
+        </Field>
+        <Field label={i18n.pointerScaleY} nested>
+          <Toggle
+            checked={settings.invertScrollY === true}
+            onChange={(invertScrollY) => set({ invertScrollY })}
+          />
+        </Field>
       </FieldGrid>
       {!device.trackpad && helperMissing && transformed(settings) ? (
         <div className={styles.rotationSetup}>
           <Muted as="p" className={styles.scopeNote}>
-            {helper.status?.bundled ? i18n.pointerRotationNeedsHelper : i18n.secureMergeNotBundled}
+            {helper.status?.bundled
+              ? i18n.pointerRotationNeedsHelper
+              : i18n.secureMergeNotBundled}
           </Muted>
           {helper.status?.bundled ? (
-            <Button disabled={helper.busy} onClick={() => void helper.startSetup()}>
+            <Button
+              disabled={helper.busy}
+              onClick={() => void helper.startSetup()}
+            >
               {i18n.secureMergeSetup}
             </Button>
           ) : null}
         </div>
       ) : null}
       {infoOpen ? (
-        <DeviceInfoModal device={{ ...device, connected: true }} onClose={() => setInfoOpen(false)} />
+        <DeviceInfoModal
+          device={{ ...device, connected: true }}
+          onClose={() => setInfoOpen(false)}
+        />
       ) : null}
     </Panel>
   );

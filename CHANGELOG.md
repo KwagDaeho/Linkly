@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [2.5.3] — 2026-12-18
+
 ### Added
 
 - **Per-device scroll** — mouse and trackball tabs in Pointer & scroll get extra scroll speed (X / Y axis, on top of Common) and scroll invert, which reverses the Common setting for that device. Like rotation, mice other than catalog trackballs need the HID helper. External trackpads get the same settings on top of macOS scrolling (their invert reverses the macOS direction, and finger-following gestures such as swiping between pages keep their direction).

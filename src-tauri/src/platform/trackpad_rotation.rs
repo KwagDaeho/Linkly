@@ -108,6 +108,7 @@ mod imp {
         fn CGEventTapEnable(tap: *mut c_void, enable: bool);
         fn CGEventCreate(source: *const c_void) -> Event;
         fn CGEventGetLocation(event: Event) -> CGPoint;
+        fn CGEventGetTimestamp(event: Event) -> u64;
         fn CGEventSetLocation(event: Event, point: CGPoint);
         fn CGEventGetIntegerValueField(event: Event, field: u32) -> i64;
         fn CGEventSetIntegerValueField(event: Event, field: u32, value: i64);
@@ -119,6 +120,12 @@ mod imp {
         fn CGMainDisplayID() -> u32;
         fn CGDisplayBounds(display: u32) -> CGRect;
     }
+
+    extern "C" {
+        fn clock_gettime_nsec_np(clock: u32) -> u64;
+    }
+    /// The clock event timestamps use (nanoseconds since boot, not counting sleep).
+    const CLOCK_UPTIME_RAW: u32 = 8;
 
     #[link(name = "IOKit", kind = "framework")]
     extern "C" {
@@ -514,10 +521,16 @@ mod imp {
         at: CGPoint,
         /// Whole pixels, where the cursor was put.
         shown: CGPoint,
+        /// Where macOS meant the last event to go: the base of events made before our warp.
+        meant: CGPoint,
+        /// When the cursor was last put (event-timestamp clock; 0: never).
+        put_at: u64,
     }
     static CURSOR: Mutex<Cursor> = Mutex::new(Cursor {
         at: CGPoint { x: 0.0, y: 0.0 },
         shown: CGPoint { x: f64::MIN, y: f64::MIN },
+        meant: CGPoint { x: 0.0, y: 0.0 },
+        put_at: 0,
     });
 
     unsafe fn cursor_location() -> Option<CGPoint> {
@@ -548,7 +561,9 @@ mod imp {
 
     /// The cursor has not moved yet when the tap runs, so event location − cursor is the
     /// device's own step, complete even when macOS merged several events. (The delta fields
-    /// would include our previous warp.)
+    /// would include our previous warp.) An event made before our last warp (they queue up
+    /// while the tap works, and other mice keep sending) is based on where macOS itself put
+    /// the pointer instead: measured from there, or the turned step leaks back in as a wobble.
     unsafe fn turn_cursor(event: Event) {
         let source = source_of(sender_of(event)).unwrap_or_else(|| {
             if CGEventGetIntegerValueField(event, FIELD_MOUSE_SUBTYPE) == SUBTYPE_TOUCH {
@@ -557,24 +572,30 @@ mod imp {
                 Source::Other
             }
         });
-        let Some(transform) = transform_of(source) else {
+        let transform = transform_of(source);
+        let seen = CGEventGetLocation(event);
+        let mut cursor = CURSOR.lock();
+        let early = cursor.put_at != 0 && CGEventGetTimestamp(event) < cursor.put_at;
+        if transform.is_none() && !early {
             return;
-        };
+        }
         let Some(real) = cursor_location() else {
             return;
         };
-        let seen = CGEventGetLocation(event);
-        let (dx, dy) = cursor_step(&transform, seen.x - real.x, seen.y - real.y);
-        let mut cursor = CURSOR.lock();
+        let base = if early { cursor.meant } else { real };
+        let (x, y) = (seen.x - base.x, seen.y - base.y);
+        let (dx, dy) = transform.map_or((x, y), |t| cursor_step(&t, x, y));
         // Something else moved it since (another mouse, an app).
-        if (real.x - cursor.shown.x).abs() > 0.01 || (real.y - cursor.shown.y).abs() > 0.01 {
+        if !early && ((real.x - cursor.shown.x).abs() > 0.01 || (real.y - cursor.shown.y).abs() > 0.01) {
             cursor.at = real;
         }
         cursor.at = keep_on_screen(cursor.at, CGPoint::new(cursor.at.x + dx, cursor.at.y + dy));
         // macOS drops the fraction of a warp, which would leak into the next step: stay on
         // whole pixels and carry the fraction in `at`.
         cursor.shown = CGPoint::new(cursor.at.x.floor(), cursor.at.y.floor());
+        cursor.meant = seen;
         CGWarpMouseCursorPosition(cursor.shown);
+        cursor.put_at = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
         CGEventSetLocation(event, cursor.shown);
         let step = (cursor.shown.x - real.x.round(), cursor.shown.y - real.y.round());
         set_pair(event, (FIELD_DELTA_X, FIELD_DELTA_Y), step);

@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [2.5.2] — 2026-12-18
+
 ### Changed
 
 - **Pointer tab** — one "Pointer & scroll" section with tabs, as in single triggers: Common, then each connected device's rotation, flips and extra speed. Device tabs have device info (rename) and can be reordered. Both tabs share one row layout and say X / Y axis throughout (scroll speed, scroll invert, flips); "Acceleration" is now "Pointer acceleration".

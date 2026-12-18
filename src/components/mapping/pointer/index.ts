@@ -1,2 +1,2 @@
 export { PointerScrollPanel } from "./PointerScrollPanel";
-export { PointerDevicesSection } from "./PointerDevicesSection";
+export { PointerSettingsSection } from "./PointerSettingsSection";

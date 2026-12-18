@@ -67,8 +67,8 @@ export const scaleRange = style({
 export const scaleValue = style({
   fontSize: "0.82rem",
   fontVariantNumeric: "tabular-nums",
-  minWidth: "3.2rem",
-  textAlign: "right",
+  minWidth: "6.5rem",
+  textAlign: "left",
 });
 
 export const rotationChoices = style({

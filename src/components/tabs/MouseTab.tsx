@@ -1,8 +1,4 @@
-import {
-  BallScrollPanel,
-  PointerDevicesSection,
-  PointerScrollPanel,
-} from "@/components/mapping";
+import { BallScrollPanel, PointerSettingsSection } from "@/components/mapping";
 import { Accordion, SectionGroupHeading } from "@/components/ui";
 import { accordionStateId } from "@/services/accordionState";
 import {
@@ -32,19 +28,8 @@ export const MouseTab = () => {
 
   return (
     <section className={sectionStyles.sectionGroup}>
-      <SectionGroupHeading>{i18n.sectionPointerDevices}</SectionGroupHeading>
-      <PointerDevicesSection />
-
-      <SectionGroupHeading className={sectionStyles.sectionGroupFollow}>
-        {i18n.sectionPointerCommon}
-      </SectionGroupHeading>
-      <Accordion
-        label={i18n.pointerScroll}
-        defaultOpen={false}
-        stateKey={accordionStateId.mousePointerScroll}
-      >
-        <PointerScrollPanel />
-      </Accordion>
+      <SectionGroupHeading>{i18n.sectionPointerCommon}</SectionGroupHeading>
+      <PointerSettingsSection />
 
       <SectionGroupHeading className={sectionStyles.sectionGroupFollow}>
         {i18n.sectionTrackball}

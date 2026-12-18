@@ -46,6 +46,3 @@ export const accordionStateId = {
   triggerGesture: "trigger.gesture",
   systemMultiKeyboard: "system.multiKeyboard",
 } as const;
-
-export const pointerDeviceAccordionId = (deviceKey: string): string =>
-  `pointer.device.${deviceKey}`;

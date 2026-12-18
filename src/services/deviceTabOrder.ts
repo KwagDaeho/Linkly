@@ -1,17 +1,18 @@
 import { DEVICE_TAB_ORDER_KEY } from "@/constants/storage";
 
-export const readDeviceTabOrder = (): string[] => {
+/** Saved device tab order under `key` (trigger tabs by default). */
+export const readDeviceTabOrder = (key: string = DEVICE_TAB_ORDER_KEY): string[] => {
   try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(DEVICE_TAB_ORDER_KEY) ?? "[]");
+    const parsed: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
     return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : [];
   } catch {
     return [];
   }
 };
 
-export const writeDeviceTabOrder = (ids: string[]): void => {
+export const writeDeviceTabOrder = (ids: string[], key: string = DEVICE_TAB_ORDER_KEY): void => {
   try {
-    localStorage.setItem(DEVICE_TAB_ORDER_KEY, JSON.stringify(ids));
+    localStorage.setItem(key, JSON.stringify(ids));
   } catch {
     // Order just won't persist.
   }

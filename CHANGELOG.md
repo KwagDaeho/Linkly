@@ -4,6 +4,11 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- **Pointer tab** — one "Pointer & scroll" section with tabs, as in single triggers: Common, then each connected device's rotation, flips and extra speed. Device tabs have device info (rename) and can be reordered. Both tabs share one row layout and say X / Y axis throughout (scroll speed, scroll invert, flips); "Acceleration" is now "Pointer acceleration".
+- **External trackpads** — the trackpad's settings now say that the Notification Center swipe cannot be rotated and stays on its physical right edge.
+
 ## [2.5.1] — 2026-12-16
 
 ### Changed

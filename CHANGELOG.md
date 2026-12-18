@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [2.5.4] — 2026-12-18
+
+### Fixed
+
+- **Rotated trackpad cursor** — moving the cursor with a rotated external trackpad no longer wobbles across the direction of motion when events arrive in bursts or another mouse sends motion at the same time. On displays attached through DisplayLink the cursor can still visibly jitter while rotated (DisplayLink shows macOS's own step for a frame before the turned one).
+
 ## [2.5.3] — 2026-12-18
 
 ### Added

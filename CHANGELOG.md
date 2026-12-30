@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [2.6.0] — 2026-12-30
+
 ### Added
 
 - **Every input as a trigger** — a device's own tab now takes its mouse buttons, wheels and media keys, not just keyboard keys. Wheel turns (up, down, left, right) can be single triggers, in the Common tab too.

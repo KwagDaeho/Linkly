@@ -25,7 +25,7 @@ use crate::domain::engine::input::{
 };
 use crate::domain::engine::input_device_registry_for_ui;
 use crate::domain::engine::LastReport;
-use crate::domain::profile::{effective_long_press_ms, Action, Profile};
+use crate::domain::profile::{Action, Profile};
 use crate::domain::remap_session::RemapSession;
 use crate::domain::remap;
 use crate::persistence::input_device_store;
@@ -206,7 +206,7 @@ pub(crate) fn run(
                 profile_snap = profile.lock().clone();
                 session.sync_runtime(&profile_snap, trigger_device);
             }
-            let long_press = long_press_threshold(&profile_snap, trigger_device);
+            let long_press = crate::domain::profile::long_press_threshold(&profile_snap, trigger_device);
             if !profile_snap.enabled {
                 *rf_last_hid_input.lock() = None;
                 break;
@@ -254,12 +254,10 @@ pub(crate) fn run(
                     // Reports arrive on change only: commit a debounced release on quiet ticks.
                     let idle_buttons = button_debounce.filter_idle(last_raw, prev);
                     session.with_maps(&profile_snap, |custom_maps, button_maps| {
-                        fire_due_holds(
+                        fire_due_long_presses(
                             &mut pending,
                             &mut held,
-                            custom_maps,
-                            button_maps,
-                            &profile_snap,
+                            &profile_snap.pointer,
                             long_press,
                         );
                         fire_due_scroll_repeats(&mut scroll_repeats, &profile_snap.pointer);
@@ -530,12 +528,10 @@ pub(crate) fn run(
                     }
 
                     session.with_maps(&profile_snap, |custom_maps, button_maps| {
-                        fire_due_holds(
+                        fire_due_long_presses(
                             &mut pending,
                             &mut held,
-                            custom_maps,
-                            button_maps,
-                            &profile_snap,
+                            &profile_snap.pointer,
                             long_press,
                         );
                         fire_due_key_repeats(&mut key_repeats, &profile_snap.pointer);
@@ -622,20 +618,6 @@ fn release_regular(
     pending.clear();
     scroll_repeats.clear();
     key_repeats.clear();
-}
-
-/// Long-press deadlines for regular, custom, and single-activator bindings.
-fn fire_due_holds(
-    pending: &mut HashMap<ButtonId, PendingHold>,
-    held: &mut HashMap<ButtonId, Action>,
-    custom_maps: &mut CustomMaps,
-    button_maps: &mut ButtonMaps,
-    profile: &Profile,
-    long_press: Duration,
-) {
-    fire_due_long_presses(pending, held, &profile.pointer, long_press);
-    custom_mapping::fire_due_ticks(custom_maps, profile, long_press);
-    button_mapping::fire_due_ticks(button_maps, profile, long_press);
 }
 
 /// Catalog button edges → ball-scroll and gesture activators.
@@ -938,12 +920,4 @@ fn publish_input_device_registry(
     if dirty {
         let _ = input_device_store::save_known(&known);
     }
-}
-
-
-fn long_press_threshold(
-    profile: &Profile,
-    trigger_device: Option<DeviceIdentityKey>,
-) -> Duration {
-    Duration::from_millis(effective_long_press_ms(profile, trigger_device).clamp(150, 2000))
 }

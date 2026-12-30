@@ -55,6 +55,14 @@ export const activatorsEqual = (
   if (a.type === "device" && b.type === "device") {
     return a.button === b.button;
   }
+  if (a.type === "shortcut" && b.type === "shortcut") {
+    return (
+      a.name === b.name && a.modifiers.join("+") === b.modifiers.join("+")
+    );
+  }
+  if (a.type === "scroll" && b.type === "scroll") {
+    return a.direction === b.direction;
+  }
   if (a.type === "raw_button" && b.type === "raw_button") {
     // `name` is display-only.
     return a.device === b.device && a.report === b.report && a.bit === b.bit;

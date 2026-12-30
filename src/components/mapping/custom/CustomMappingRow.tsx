@@ -1,4 +1,5 @@
 import type { ReorderRowProps } from "@/components/ui/ReorderableList";
+import { groupShortcutButtons } from "@/domain/keys/mouseKeyToken";
 import { cx } from "@/utils/cx";
 import { BindingRow } from "../button/BindingRow";
 import { asBinding, catalogButtonFromComboTrigger } from "@/domain/profile";
@@ -25,7 +26,7 @@ export const CustomMappingRow = (props: CustomMappingRowProps) => {
   const entry = props.entry;
   const binding = asBinding(entry);
   const triggerKeys = comboIsValid(entry.activator)
-    ? comboActivatorToSnapshot(entry.activator)
+    ? groupShortcutButtons(comboActivatorToSnapshot(entry.activator))
     : null;
   return (
     <div className={cx(styles.row, props.reorder?.className)} style={props.reorder?.style}>

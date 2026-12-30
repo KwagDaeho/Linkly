@@ -18,14 +18,28 @@ static OS_TRIGGER_QUEUE: LazyLock<Mutex<Vec<(Activator, bool)>>> =
 pub(crate) static ACTIVE_OS_ENTRIES: LazyLock<Mutex<HashSet<String>>> =
     LazyLock::new(|| Mutex::new(HashSet::new()));
 
+/// Triggers taken and not released yet: a short press ends before the worker marks it active.
+static TAKEN: Mutex<Vec<Activator>> = Mutex::new(Vec::new());
+
 pub fn offer_os_trigger(activator: &Activator, down: bool) -> bool {
     if !uses_os_watch() {
         return false;
     }
     let swallow = if down {
-        find_match_trigger_at_edge(activator, true).is_some()
+        let taken = find_match_trigger_at_edge(activator, true)
+            .is_some_and(|entry| !entry.binding.leaves_to_os());
+        let mut held = TAKEN.lock();
+        if taken && !held.contains(activator) {
+            held.push(activator.clone());
+        }
+        taken
     } else {
-        ACTIVE_OS_ENTRIES.lock().iter().any(|entry_id| {
+        let mut held = TAKEN.lock();
+        let before = held.len();
+        held.retain(|t| t != activator);
+        let taken = held.len() != before;
+        drop(held);
+        taken || ACTIVE_OS_ENTRIES.lock().iter().any(|entry_id| {
             super::state::entry_by_id(entry_id)
                 .and_then(|e| e.activator.effective_trigger())
                 .is_some_and(|t| t.matches_input(activator))
@@ -102,4 +116,5 @@ pub fn process_os_trigger_queue(profile: &Profile, maps: &mut CustomMaps) {
 
 pub fn clear_os_active() {
     ACTIVE_OS_ENTRIES.lock().clear();
+    TAKEN.lock().clear();
 }

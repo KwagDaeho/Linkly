@@ -38,6 +38,10 @@ export const formatViewerInputName = (token: string, lang: Lang): string => {
       return "Tab";
     case "Delete":
       return "Delete";
+    case "keycode_69":
+      return "keypad(+)";
+    case "keycode_78":
+      return "keypad(-)";
     default:
       if (/^f\d+$/i.test(token)) {
         return token.toUpperCase();

@@ -4,6 +4,7 @@ import {
   normalizeActivator,
   normalizeMouseButton,
 } from "@/domain/profile/mouseButton";
+import { shortcutToken } from "@/domain/keys/mouseKeyToken";
 import { buttonLabel, t, entryLabel } from "../translate";
 import { formatKeyChord } from "./keys";
 /** Catalog entry ids for injectable mouse-click actions (SSOT with ACTION_CATALOG). */
@@ -40,6 +41,12 @@ export const formatActivator = (activator: Activator, lang: Lang): string => {
   }
   if (normalized.type === "mouse") {
     return mouseClickLabel(normalized.button, lang);
+  }
+  if (normalized.type === "shortcut") {
+    return formatKeyChord([shortcutToken(normalized.modifiers, normalized.name)], lang);
+  }
+  if (normalized.type === "scroll") {
+    return formatKeyChord([`scroll_${normalized.direction}`], lang);
   }
   if (normalized.type === "raw_button") {
     const button = `${t(lang).rawButton} ${normalized.bit}`;

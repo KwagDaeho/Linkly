@@ -64,9 +64,16 @@ unsafe fn handle_event(
 
     merge_held_modifiers(etype, event);
     strip_trigger_modifiers(etype, event);
+    if etype == FLAGS_CHANGED && modifier_down(event).is_some_and(|(_, down)| down) {
+        super::shortcut::note_modifier_down(event);
+    }
 
     if crate::platform::input_monitor::enabled() {
         super::viewer::emit_viewer_event(etype, event);
+    }
+
+    if capture_for_device(etype, event) {
+        return std::ptr::null_mut();
     }
 
     if session::capture_active() {
@@ -169,6 +176,35 @@ unsafe fn handle_event(
     handle_watch(etype, event)
 }
 
+/// An open device-tab capture: that device's buttons and wheel are the answer. Its keys are
+/// read below the tap (`keyboards`), here they are only kept from acting.
+fn capture_for_device(etype: u32, event: CGEventRef) -> bool {
+    if !crate::platform::keyboards::capture_armed() {
+        return false;
+    }
+    match etype {
+        KEY_DOWN | KEY_UP | FLAGS_CHANGED => super::device_input::capture(event, None, false),
+        super::device_input::SCROLL_WHEEL => super::device_input::wheel_notch(event)
+            .is_some_and(|notch| super::device_input::capture(event, Some(&notch), true)),
+        _ => ball_scroll::mouse_from_event(
+            etype,
+            unsafe { CGEventGetIntegerValueField(event, MOUSE_EVENT_BUTTON_NUMBER) },
+        )
+        .filter(|(_, down)| *down)
+        .is_some_and(|(button, _)| {
+            if !button.is_left_click() {
+                return super::device_input::capture(event, Some(&button), true);
+            }
+            // The left button may be on Cancel: the dialog decides.
+            let ours = super::device_input::capture(event, None, true);
+            if ours {
+                emit_capture_left_pointer();
+            }
+            ours
+        }),
+    }
+}
+
 /// Media keys (`NX_SYSDEFINED`: an Apple-layout F-row without Fn, volume knobs …) are
 /// triggers like any key, named after what they do (`KeyboardLightUp`, `VolumeUp` …).
 fn handle_media_key(etype: u32, event: CGEventRef) -> CGEventRef {
@@ -182,7 +218,10 @@ fn handle_media_key(etype: u32, event: CGEventRef) -> CGEventRef {
         return event;
     }
     let activator = Activator::Key { name: name.into() };
-    if session::capture_active() {
+    if down && !repeat && super::device_input::capture(event, Some(&activator), false) {
+        return std::ptr::null_mut();
+    }
+    if session::capture_active() || session::activator_capture() {
         if session::combo_trigger_capture() {
             if !repeat {
                 if let Some(token) = activator_capture_token(&activator) {
@@ -200,17 +239,24 @@ fn handle_media_key(etype: u32, event: CGEventRef) -> CGEventRef {
         }
         return event;
     }
-    let consumed = if down {
+    // Combos win over a device's own trigger on the same key.
+    if down {
         custom_mapping::note_os_down(&activator, repeat);
-        gesture::on_os_down(&activator, repeat)
-            || ball_scroll::on_os_down(&activator, repeat)
-            || custom_mapping::offer_os_trigger(&activator, true)
-            || crate::domain::button_mapping::offer_os_trigger(&activator, true)
     } else {
         custom_mapping::note_os_up(&activator, repeat);
+    }
+    if custom_mapping::offer_os_trigger(&activator, down)
+        || super::device_input::offer(event, &activator, false, down, repeat)
+    {
+        return std::ptr::null_mut();
+    }
+    let consumed = if down {
+        gesture::on_os_down(&activator, repeat)
+            || ball_scroll::on_os_down(&activator, repeat)
+            || crate::domain::button_mapping::offer_os_trigger(&activator, true)
+    } else {
         gesture::on_os_up(&activator, repeat)
             || ball_scroll::on_os_up(&activator, repeat)
-            || custom_mapping::offer_os_trigger(&activator, false)
             || crate::domain::button_mapping::offer_os_trigger(&activator, false)
     };
     if consumed {
@@ -234,6 +280,8 @@ fn handle_activator_capture(etype: u32, event: CGEventRef) -> CGEventRef {
                     rejected: None,
                     activator: None,
                 });
+            } else if let Some(sent) = super::shortcut::capture_key(event) {
+                emit_activator_choice(sent);
             } else {
                 emit_activator_choice(proxy_alias(&activator).unwrap_or(activator));
             }
@@ -246,8 +294,17 @@ fn handle_activator_capture(etype: u32, event: CGEventRef) -> CGEventRef {
     if etype == FLAGS_CHANGED {
         if let Some((activator, down)) = modifier_down(event) {
             if down {
-                emit_activator_choice(activator);
+                super::shortcut::capture_modifier(activator);
             }
+        }
+        return std::ptr::null_mut();
+    }
+    if etype == super::device_input::SCROLL_WHEEL {
+        let Some(notch) = super::device_input::wheel_notch(event) else {
+            return event;
+        };
+        if super::device_input::first_notch() {
+            emit_activator_choice(notch);
         }
         return std::ptr::null_mut();
     }
@@ -274,10 +331,26 @@ fn handle_activator_capture(etype: u32, event: CGEventRef) -> CGEventRef {
 }
 
 fn handle_watch(etype: u32, event: CGEventRef) -> CGEventRef {
-    if let Some((button_id, down)) = custom_mapping::button_edge_from_event(
-        etype,
-        unsafe { CGEventGetIntegerValueField(event, MOUSE_EVENT_BUTTON_NUMBER) },
-    ) {
+    if etype == super::device_input::SCROLL_WHEEL {
+        let used = super::device_input::wheel_notch(event)
+            .is_some_and(|notch| super::device_input::offer_notch(event, &notch));
+        return if used { std::ptr::null_mut() } else { event };
+    }
+    let button_number = unsafe { CGEventGetIntegerValueField(event, MOUSE_EVENT_BUTTON_NUMBER) };
+    if let Some((activator, down)) = ball_scroll::mouse_from_event(etype, button_number)
+        .filter(|_| crate::platform::event_device::is_tap_only_click(event))
+    {
+        if down {
+            custom_mapping::note_os_down(&activator, false);
+        } else {
+            custom_mapping::note_os_up(&activator, false);
+        }
+        if custom_mapping::offer_os_trigger(&activator, down) {
+            return std::ptr::null_mut();
+        }
+    } else if let Some((button_id, down)) =
+        custom_mapping::button_edge_from_event(etype, button_number)
+    {
         let flags = unsafe { super::keycodes::CGEventGetFlags(event) };
         if custom_mapping::should_swallow_os_button(button_id, flags, down) {
             if down {
@@ -291,6 +364,15 @@ fn handle_watch(etype: u32, event: CGEventRef) -> CGEventRef {
     if etype == KEY_DOWN {
         let autorepeat =
             unsafe { CGEventGetIntegerValueField(event, KEYBOARD_EVENT_AUTOREPEAT) } != 0;
+        if autorepeat {
+            if super::shortcut::is_pressed(event) {
+                return std::ptr::null_mut();
+            }
+        } else if let Some(sides) = super::shortcut::press(event) {
+            // The button's modifiers must not colour clicks and keys while it is held.
+            TRIGGER_MODS_HELD.fetch_or(sides, Ordering::Relaxed);
+            return std::ptr::null_mut();
+        }
         if let Some(activator) = key_activator(event) {
             if !autorepeat {
                 let flags = unsafe { super::keycodes::CGEventGetFlags(event) };
@@ -344,6 +426,9 @@ fn handle_watch(etype: u32, event: CGEventRef) -> CGEventRef {
         return event;
     }
     if etype == KEY_UP {
+        if super::shortcut::release(event) {
+            return std::ptr::null_mut();
+        }
         let autorepeat =
             unsafe { CGEventGetIntegerValueField(event, KEYBOARD_EVENT_AUTOREPEAT) } != 0;
         if let Some(activator) = key_activator(event) {
@@ -429,6 +514,9 @@ fn handle_watch(etype: u32, event: CGEventRef) -> CGEventRef {
         etype,
         unsafe { CGEventGetIntegerValueField(event, MOUSE_EVENT_BUTTON_NUMBER) },
     ) {
+        if super::device_input::offer(event, &activator, true, down, false) {
+            return std::ptr::null_mut();
+        }
         let handled = if down {
             gesture::on_os_down(&activator, false) || ball_scroll::on_os_down(&activator, false)
         } else {

@@ -22,6 +22,33 @@ pub enum Activator {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         name: Option<String>,
     },
+    /// A button that sends a whole keyboard shortcut (⌘[ for Back …): modifiers and key
+    /// arrive together, faster than typed. Modifiers are side names in HID order.
+    Shortcut { modifiers: Vec<String>, name: String },
+    /// One notch of a wheel (vertical or horizontal), in the direction the page scrolls.
+    Scroll { direction: ScrollDirection },
+    /// Live rows only (never saved): `input` coming from one device (`vid-pid`).
+    OnDevice { device: String, input: Box<Activator> },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ScrollDirection {
+    Up,
+    Down,
+    Left,
+    Right,
+}
+
+/// Keys macOS reports as `NX_SYSDEFINED` events instead of key events.
+pub fn is_media_key(name: &str) -> bool {
+    matches!(
+        name,
+        "VolumeUp" | "VolumeDown" | "Mute" | "BrightnessUp" | "BrightnessDown" | "ContrastUp"
+            | "ContrastDown" | "LaunchPanel" | "Eject" | "VideoMirror" | "PlayPause"
+            | "NextTrack" | "PreviousTrack" | "FastForward" | "Rewind" | "KeyboardLightUp"
+            | "KeyboardLightDown" | "KeyboardLightToggle"
+    )
 }
 
 /// Keyboard chord + any captured input (`trigger`) for custom mappings.
@@ -94,6 +121,25 @@ pub fn activator_options_same(a: &Option<Activator>, b: &Option<Activator>) -> b
 }
 
 impl Activator {
+    pub fn on_device(&self, device: &str) -> Self {
+        Activator::OnDevice { device: device.into(), input: Box::new(self.clone()) }
+    }
+
+    /// Arrives through the event tap (not the HID worker).
+    pub fn is_os_input(&self) -> bool {
+        !matches!(self, Activator::Device { .. } | Activator::RawButton { .. })
+    }
+
+    /// A device row the event tap serves by the sender of the event. Plain keys are
+    /// remapped below the tap instead (`key_remap`).
+    pub fn tap_serves_on_device(&self) -> bool {
+        match self {
+            Activator::Key { name } => is_media_key(name),
+            Activator::Mouse { .. } | Activator::Shortcut { .. } | Activator::Scroll { .. } => true,
+            _ => false,
+        }
+    }
+
     /// Exact match (mouse buttons compare by event number). No ±1 tolerance: that made
     /// neighbouring buttons (e.g. Button 26 / 27) trigger each other.
     pub fn same_as(&self, other: &Self) -> bool {

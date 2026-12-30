@@ -15,6 +15,8 @@ pub mod lifecycle;
 #[cfg(target_os = "macos")]
 pub mod login_item;
 pub mod suppress;
+#[cfg(target_os = "macos")]
+pub mod event_device;
 pub mod hid;
 pub mod hid_helper;
 #[cfg(target_os = "macos")]

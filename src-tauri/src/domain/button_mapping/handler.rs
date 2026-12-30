@@ -219,6 +219,7 @@ pub fn fire_due_ticks(maps: &mut ButtonMaps, profile: &Profile, threshold: Durat
                 .map(|e| inject_button_for_entry(&e))
                 .unwrap_or(ButtonId::Left)
         },
+        true,
     );
 }
 

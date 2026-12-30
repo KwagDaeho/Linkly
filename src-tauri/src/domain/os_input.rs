@@ -4,19 +4,19 @@
 use crate::domain::profile::Activator;
 use crate::domain::{ball_scroll, button_mapping, custom_mapping, gesture};
 
-/// One press (`down`) or release of `activator`.
-pub fn dispatch(activator: &Activator, down: bool) {
+/// One press (`down`) or release of `activator`. True when something used it.
+pub fn dispatch(activator: &Activator, down: bool) -> bool {
     if down {
         custom_mapping::note_os_down(activator, false);
         if gesture::on_os_down(activator, false) || ball_scroll::on_os_down(activator, false) {
-            return;
+            return true;
         }
     } else {
         custom_mapping::note_os_up(activator, false);
         if gesture::on_os_up(activator, false) || ball_scroll::on_os_up(activator, false) {
-            return;
+            return true;
         }
     }
-    let _ = custom_mapping::offer_os_trigger(activator, down)
-        || button_mapping::offer_os_trigger(activator, down);
+    custom_mapping::offer_os_trigger(activator, down)
+        || button_mapping::offer_os_trigger(activator, down)
 }

@@ -449,7 +449,8 @@ mod imp {
         CGEventSetDoubleValueField(event, fy, y);
     }
 
-    unsafe fn sender_of(event: Event) -> u64 {
+    /// Registry id of the HID service that sent `event` (0: none attached).
+    pub unsafe fn sender_of(event: Event) -> u64 {
         let Some((copy, _)) = *HID_ACCESS else {
             return 0;
         };
@@ -828,7 +829,7 @@ mod imp {
 }
 
 #[cfg(target_os = "macos")]
-pub use imp::{disable_now, set, stop, trackpads};
+pub use imp::{disable_now, sender_of, set, stop, trackpads};
 
 #[cfg(not(target_os = "macos"))]
 pub fn set(_transforms: Vec<PointerTransform>) {}

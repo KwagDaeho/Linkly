@@ -102,6 +102,9 @@ pub fn plan(profile: &Profile, resolve: &KeyResolver) -> DeviceKeyPlan {
             let Some(Activator::Key { name }) = &entry.activator else {
                 continue;
             };
+            if entry.activator.as_ref().is_some_and(Activator::tap_serves_on_device) {
+                continue;
+            }
             let Some(from) = (resolve.activator)(name) else {
                 continue;
             };

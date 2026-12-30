@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use std::sync::LazyLock;
 
 use crate::domain::engine::input::apply_binding_release;
-use crate::domain::profile::{Activator, Profile};
+use crate::domain::profile::{Activator, ButtonMappingEntry, Profile};
 
 use super::handler::{fire_button_press, ButtonMaps};
 use super::state::{self, find_trigger};
@@ -14,14 +14,42 @@ static OS_TRIGGER_QUEUE: LazyLock<Mutex<Vec<(Activator, bool)>>> =
 pub(crate) static ACTIVE_OS_ENTRIES: LazyLock<Mutex<HashSet<String>>> =
     LazyLock::new(|| Mutex::new(HashSet::new()));
 
+/// Triggers taken and not released yet. The worker marks a press active only when it runs
+/// it, which is after the release of a very short press (a wheel notch) got here.
+static TAKEN: Mutex<Vec<Activator>> = Mutex::new(Vec::new());
+
+/// "Default" leaves the input to macOS. (Mouse buttons are re-sent by the engine.)
+fn leaves_to_os(entry: &ButtonMappingEntry) -> bool {
+    entry.binding.leaves_to_os() && !matches!(entry.activator, Some(Activator::Mouse { .. }))
+}
+
+/// The held device trigger for `input`, whichever device it is on.
+pub fn pressed_on_device(input: &Activator) -> Option<Activator> {
+    TAKEN
+        .lock()
+        .iter()
+        .find(|t| matches!(t, Activator::OnDevice { input: held, .. } if held.same_as(input)))
+        .cloned()
+}
+
 pub fn offer_os_trigger(activator: &Activator, down: bool) -> bool {
     if !state::uses_os_watch() {
         return false;
     }
     let swallow = if down {
-        find_trigger(activator).is_some()
+        let taken = find_trigger(activator).is_some_and(|entry| !leaves_to_os(&entry));
+        let mut held = TAKEN.lock();
+        if taken && !held.iter().any(|t| t.same_as(activator)) {
+            held.push(activator.clone());
+        }
+        taken
     } else {
-        ACTIVE_OS_ENTRIES.lock().iter().any(|entry_id| {
+        let mut held = TAKEN.lock();
+        let before = held.len();
+        held.retain(|t| !t.same_as(activator));
+        let taken = held.len() != before;
+        drop(held);
+        taken || ACTIVE_OS_ENTRIES.lock().iter().any(|entry_id| {
             state::entry_by_id(entry_id)
                 .and_then(|e| e.activator)
                 .is_some_and(|t| t.same_as(activator))
@@ -91,5 +119,6 @@ pub fn process_os_trigger_queue(profile: &Profile, maps: &mut ButtonMaps) {
 
 pub fn clear_os_active(maps: &mut ButtonMaps) {
     ACTIVE_OS_ENTRIES.lock().clear();
+    TAKEN.lock().clear();
     maps.active_os.clear();
 }

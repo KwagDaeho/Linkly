@@ -148,7 +148,8 @@ pub(crate) fn effective_combo_keys_for_match(combo: &ComboActivator) -> Vec<Stri
     for token in &combo.keys {
         if is_hardware_capture_token(token) {
             if let Some(id) = button_id_for_capture_token(token) {
-                if buttons.is_down(id) {
+                // The HID worker's mouse, or one only the event tap sees.
+                if buttons.is_down(id) || keyboard.contains(token) {
                     matched.insert(token.clone());
                 }
             } else if keyboard.contains(token) {

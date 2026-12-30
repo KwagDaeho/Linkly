@@ -29,7 +29,23 @@ pub fn effective_button_mappings(
 ) -> Vec<ButtonMappingEntry> {
     let mut rows = scoped_button_mappings(profile, trigger_device);
     rows.extend(crate::platform::keyboards::proxy_rows());
+    rows.extend(sender_rows(profile));
     rows
+}
+
+/// Device rows matched by the sender of the event (mouse buttons, wheels, media keys,
+/// shortcut buttons); plain keys go through `key_remap`.
+fn sender_rows(profile: &Profile) -> impl Iterator<Item = ButtonMappingEntry> + '_ {
+    profile.device_trigger_overrides.iter().flat_map(|(device, bundle)| {
+        bundle.button_mappings.iter().flatten().filter_map(move |row| {
+            let input = row.activator.as_ref().filter(|a| a.tap_serves_on_device())?;
+            Some(ButtonMappingEntry {
+                id: format!("device-input:{device}:{}", row.id),
+                activator: Some(input.on_device(device)),
+                binding: row.binding.clone(),
+            })
+        })
+    })
 }
 
 /// The trigger device's own rows, when its individual triggers are on.
@@ -98,9 +114,44 @@ pub fn effective_long_press_ms(
     profile.long_press_ms
 }
 
+/// How long a press is held before its long-press action.
+pub fn long_press_threshold(
+    profile: &Profile,
+    trigger_device: Option<DeviceIdentityKey>,
+) -> std::time::Duration {
+    std::time::Duration::from_millis(effective_long_press_ms(profile, trigger_device).clamp(150, 2000))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn device_inputs_become_live_rows() {
+        use crate::domain::profile::{Action, Activator, ButtonBinding, ScrollDirection};
+        let row = |id: &str, activator| ButtonMappingEntry {
+            id: id.into(),
+            activator: Some(activator),
+            binding: ButtonBinding::from_click(Action::Disabled),
+        };
+        let wheel = Activator::Scroll { direction: ScrollDirection::Up };
+        let mut profile = Profile::default();
+        profile.device_trigger_overrides.insert(
+            "1-2".into(),
+            DeviceTriggerOverride {
+                button_mappings: Some(vec![
+                    row("a", wheel.clone()),
+                    row("b", Activator::Key { name: "PlayPause".into() }),
+                    row("c", Activator::Key { name: "P".into() }),
+                ]),
+                ..Default::default()
+            },
+        );
+        let rows: Vec<_> = sender_rows(&profile).collect();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].activator, Some(wheel.on_device("1-2")));
+        assert_ne!(rows[0].activator, Some(wheel));
+    }
 
     #[test]
     fn uses_common_when_no_override() {

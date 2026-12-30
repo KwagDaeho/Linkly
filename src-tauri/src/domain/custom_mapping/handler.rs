@@ -250,6 +250,7 @@ pub fn fire_due_ticks(maps: &mut CustomMaps, profile: &Profile, threshold: Durat
                 .map(|e| combo_device_button(&e.activator))
                 .unwrap_or(ButtonId::Left)
         },
+        true,
     );
 }
 

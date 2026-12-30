@@ -27,6 +27,12 @@ pub fn announce(input: &Activator, action: &Action, inject_id: ButtonId, phase: 
             }
             None => (input.clone(), None, None),
         },
+        // The event viewer resolves its device from the key edge.
+        Activator::OnDevice { device, input } => {
+            let label = crate::platform::keyboards::label_of(device);
+            ((**input).clone(), Some(label.clone()), Some(label))
+        }
+        Activator::Shortcut { .. } | Activator::Scroll { .. } => (input.clone(), None, None),
         Activator::Device { .. } | Activator::Mouse { .. } | Activator::RawButton { .. } => {
             let device = input_monitor::catalog_device_label();
             let scope = crate::domain::button_mapping::is_device_scoped(input)

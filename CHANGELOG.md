@@ -4,6 +4,18 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- **Every input as a trigger** — a device's own tab now takes its mouse buttons, wheels and media keys, not just keyboard keys. Wheel turns (up, down, left, right) can be single triggers, in the Common tab too.
+- **One device over dongle, Bluetooth and cable** — connections of the same model share one tab and one set of settings instead of showing up as separate devices.
+
+### Fixed
+
+- **Combo triggers with any mouse** — combos that hold or end with a mouse button run on every mouse; before, only supported trackballs ran them. Back / Forward / zoom buttons show as one button.
+- **Auto-click and long press without a supported trackball** — both only ran while a supported trackball was connected; now they work with any keyboard or mouse, and auto-click works on the left and right buttons of any mouse.
+- **Device missing from Pointer & scroll** — a mouse with its own rotation, flip or scroll settings could lose its tab there while connected.
+- **Buttons that send a shortcut** — mouse and trackball buttons that send a whole keyboard shortcut at once (⌘[ for Back, a zoom wheel's ⌘ + keypad +/−) can be set as a single trigger; capture used to stop at the ⌘. Media keys are captured in the Common tab. The same shortcut typed on a keyboard keeps working normally.
+
 ## [2.5.4] — 2026-12-18
 
 ### Fixed

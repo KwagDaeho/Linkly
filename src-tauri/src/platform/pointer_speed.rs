@@ -111,6 +111,7 @@ mod imp {
                     {
                         continue;
                     }
+                    crate::domain::device_links::note(vid as u16, pid as u16, &name);
                     let key = format!("{vid}-{pid}");
                     if !out.iter().any(|d| d.device_key == key) {
                         out.push(super::PointingDevice {

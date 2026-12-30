@@ -1,3 +1,4 @@
+import { groupShortcutButtons } from "@/domain/keys/mouseKeyToken";
 import { buildComboErrorMessage } from "@/i18n";
 import {
   beginHoldCaptureListening,
@@ -43,7 +44,11 @@ export const ComboActivatorEditor = (props: ComboActivatorEditorProps) => {
             inProgressTag: i18n.captureInProgressTag,
             waitingStart: captureWaitingPressButton(startLabel, lang),
           }}
-          state={editor}
+          state={{
+            ...editor,
+            pending: groupShortcutButtons(editor.pending),
+            confirmed: groupShortcutButtons(editor.confirmed),
+          }}
         />
       }
       error={error}

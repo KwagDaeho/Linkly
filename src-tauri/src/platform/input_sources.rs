@@ -79,7 +79,7 @@ pub fn near(kind: SourceKind, at: Instant) -> Option<String> {
 }
 
 #[cfg(target_os = "macos")]
-pub use mouse::ensure_started;
+pub use mouse::{button_device, ensure_started, seized_mice};
 
 #[cfg(not(target_os = "macos"))]
 pub fn ensure_started() {}
@@ -91,6 +91,7 @@ mod mouse {
     use std::ffi::c_void;
     use std::sync::{LazyLock, Once};
     use std::thread;
+    use std::time::{Duration, Instant};
 
     use parking_lot::Mutex;
 
@@ -101,6 +102,7 @@ mod mouse {
     const BUTTON_PAGE: u32 = 0x09;
     const CONSUMER_PAGE: u32 = 0x0C;
     const AC_PAN: u32 = 0x238;
+    const VIRTUAL_VENDOR: u16 = 0x16c0;
 
     static START: Once = Once::new();
     /// IOHIDDeviceRef → (vid, pid, product).
@@ -110,7 +112,52 @@ mod mouse {
     static REPORT_BUFFERS: LazyLock<Mutex<HashMap<usize, Box<[u8]>>>> =
         LazyLock::new(|| Mutex::new(HashMap::new()));
 
-    /// Started the first time the viewer opens; stays up (callbacks only note a label).
+    /// Device of the last button edge: macOS leaves the sender out of the events of every
+    /// button past left and right.
+    static LAST_BUTTON: Mutex<Option<(String, Instant)>> = Mutex::new(None);
+
+    /// Device that sent the button edge macOS is reporting right now. The HID callback may
+    /// run a moment after the event tap, so give it that moment.
+    pub fn button_device() -> Option<String> {
+        const FRESH: Duration = Duration::from_millis(60);
+        const WAITS: u32 = 5;
+        for wait in 0..=WAITS {
+            let last = LAST_BUTTON.lock().clone();
+            if let Some((device, _)) = last.filter(|(_, at)| at.elapsed() < FRESH) {
+                return Some(device);
+            }
+            if wait < WAITS {
+                thread::sleep(Duration::from_millis(1));
+            }
+        }
+        None
+    }
+
+    /// Connected mice the helper has seized: macOS drops those from its own pointer services.
+    pub fn seized_mice() -> Vec<crate::platform::pointer_speed::PointingDevice> {
+        let seized = crate::platform::hid_helper::status().pointers_grabbed;
+        if seized.is_empty() {
+            return Vec::new();
+        }
+        ensure_started();
+        let devices = DEVICES.lock();
+        seized
+            .into_iter()
+            .filter_map(|device_key| {
+                let (vid, pid, product) =
+                    devices.values().find(|(v, p, _)| format!("{v}-{p}") == device_key)?;
+                Some(crate::platform::pointer_speed::PointingDevice {
+                    device_key,
+                    product_name: product.clone(),
+                    vendor_id: *vid,
+                    product_id: *pid,
+                    trackpad: false,
+                })
+            })
+            .collect()
+    }
+
+    /// Started the first time the viewer opens or a device trigger needs `button_device`; stays up (callbacks only note a label).
     pub fn ensure_started() {
         START.call_once(|| {
             let _ = thread::Builder::new()
@@ -139,6 +186,9 @@ mod mouse {
             .unwrap_or_else(|| "Mouse".into());
         let (vid, pid) = (id("VendorID"), id("ProductID"));
         crate::platform::raw_buttons::attach(device as usize, vid, pid, &product);
+        if vid != VIRTUAL_VENDOR {
+            crate::domain::device_links::note(vid, pid, &product);
+        }
         if crate::platform::raw_buttons::wants(device as usize) {
             let size = iohid::device_int(device, "MaxInputReportSize")
                 .and_then(|n| usize::try_from(n).ok())
@@ -191,9 +241,22 @@ mod mouse {
             }
             _ => return,
         };
-        let Some((vid, pid, product)) = DEVICES.lock().get(&(device as usize)).cloned() else {
+        let devices = DEVICES.lock();
+        let Some((mut vid, mut pid, mut product)) = devices.get(&(device as usize)).cloned() else {
             return;
         };
+        // The helper's virtual mouse replays a seized one: name that.
+        if vid == VIRTUAL_VENDOR {
+            if let Some(real) = crate::platform::hid_helper::active_pointer().and_then(|key| {
+                devices.values().find(|(v, p, _)| format!("{v}-{p}") == key).cloned()
+            }) {
+                (vid, pid, product) = real;
+            }
+        }
+        drop(devices);
+        if kind == SourceKind::Button {
+            *LAST_BUTTON.lock() = Some((format!("{vid}-{pid}"), Instant::now()));
+        }
         note(kind, label_for(vid, pid, &product));
     }
 }

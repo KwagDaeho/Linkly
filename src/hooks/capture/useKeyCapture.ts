@@ -118,6 +118,8 @@ export const useKeyCapture = (
   onButtonMappingAssignedRef.current = onButtonMappingAssigned;
   const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const holdSnapshotRef = useRef<string>("");
+  /** A wheel repeats its input: ignore the rest until the first one is saved. */
+  const assigningRef = useRef(false);
 
   const captureMode = captureModeOf(editor);
   const captureSession = useMemo(
@@ -441,13 +443,21 @@ export const useKeyCapture = (
                     activeEditor.draftEntry !== undefined
                       ? activeEditor.draftEntry
                       : undefined;
-                  const accepted = await onButtonMappingAssignedRef.current(
-                    result.entryId,
-                    result.activator,
-                    draftEntry,
-                  );
-                  if (accepted) {
-                    setEditor(null);
+                  if (assigningRef.current) {
+                    return;
+                  }
+                  assigningRef.current = true;
+                  try {
+                    const accepted = await onButtonMappingAssignedRef.current(
+                      result.entryId,
+                      result.activator,
+                      draftEntry,
+                    );
+                    if (accepted) {
+                      setEditor(null);
+                    }
+                  } finally {
+                    assigningRef.current = false;
                   }
                   return;
                 }

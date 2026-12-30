@@ -1,5 +1,6 @@
 import type { Activator } from "@/types";
 
+import { CHORD_MODIFIER_TOKENS } from "@/domain/keys/modifiers";
 import {
   mouseButtonEventNumber,
   normalizeMouseButton,
@@ -39,10 +40,45 @@ export const activatorToCaptureToken = (
   return activatorToCustomKeyToken(activator);
 };
 
+const SHORTCUT_PREFIX = "shortcut:";
+
+/** One pill for a button that sends a whole shortcut (it is one button, not a chord). */
+export const shortcutToken = (modifiers: string[], name: string): string =>
+  SHORTCUT_PREFIX + [...modifiers, name].join("|");
+
+/** Keys of a `shortcutToken`, or null for any other token. */
+export const shortcutTokenKeys = (token: string): string[] | null =>
+  token.startsWith(SHORTCUT_PREFIX)
+    ? token.slice(SHORTCUT_PREFIX.length).split("|")
+    : null;
+
+/** Keys whose ⌘ shortcut mouse buttons send: Back, Forward, zoom in, zoom out. */
+export const COMMAND_BUTTON_KEYS = ["[", "]", "keycode_69", "keycode_78"] as const;
+
+/** Combo pills: a button's ⌘ + key shows as that one button. */
+export const groupShortcutButtons = (tokens: string[]): string[] => {
+  const modifiers = tokens.filter((token) => CHORD_MODIFIER_TOKENS.has(token));
+  const key = tokens.find((token) =>
+    (COMMAND_BUTTON_KEYS as readonly string[]).includes(token),
+  );
+  if (key === undefined || modifiers.length !== 1 || modifiers[0] !== "LeftMeta") {
+    return tokens;
+  }
+  return tokens.flatMap((token) =>
+    token === "LeftMeta" ? [] : [token === key ? shortcutToken(["LeftMeta"], key) : token],
+  );
+};
+
 /** Pill keys for a single-input trigger (null = unset / not displayable). */
 export const activatorDisplayKeys = (activator: Activator | null): string[] | null => {
   if (activator === null) {
     return null;
+  }
+  if (activator.type === "shortcut") {
+    return [shortcutToken(activator.modifiers, activator.name)];
+  }
+  if (activator.type === "scroll") {
+    return [`scroll_${activator.direction}`];
   }
   const token = activatorToCaptureToken(activator);
   return token !== null ? [token] : null;

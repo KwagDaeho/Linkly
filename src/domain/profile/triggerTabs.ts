@@ -51,10 +51,12 @@ export const buildTriggerScopeTabs = (
   ];
   // Keyboards with saved device triggers stay listed while unplugged.
   for (const [deviceKey, bundle] of Object.entries(profile.deviceTriggerOverrides ?? {})) {
-    const hasKeyRows = (bundle.buttonMappings ?? []).some(
-      (entry) => entry.activator?.type === "key",
+    const hasRows = (bundle.buttonMappings ?? []).some(
+      (entry) =>
+        entry.activator !== null &&
+        ["key", "shortcut", "scroll", "mouse"].includes(entry.activator.type),
     );
-    if (hasKeyRows && !tabs.some((t) => t.key === deviceKey && t.scope.kind === "device")) {
+    if (hasRows && !tabs.some((t) => t.key === deviceKey && t.scope.kind === "device")) {
       const { vendorId, productId } = parseDeviceKey(deviceKey);
       const fallback = `${hexPid(vendorId)}:${hexPid(productId)}`;
       tabs.push({

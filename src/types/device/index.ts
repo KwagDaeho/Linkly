@@ -1,3 +1,4 @@
+import type { Activator } from "../profile/model";
 import type { ButtonId } from "../profile";
 
 export type ButtonMeta = {
@@ -34,7 +35,7 @@ export type DeviceInfoSummary = {
   connected: boolean;
 };
 
-export type KeyRemapCapture = { deviceKey: string; usage: number; name: string };
+export type KeyRemapCapture = { deviceKey: string; activator: Activator };
 
 export type InstalledApp = {
   name: string;

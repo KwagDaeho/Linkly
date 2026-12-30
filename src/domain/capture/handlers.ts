@@ -58,7 +58,8 @@ export const resolveActivatorCapture = (
   const { escape, rejected, activator } = payload;
   if (escape) return { kind: "close" };
   if (rejected !== null) return { kind: "reject", rejected };
-  if (activator !== null)
+  // A wheel notch cannot be held or toggled.
+  if (activator !== null && activator.type !== "scroll")
     return { kind: "assign", slot: editor.slot, activator };
   return null;
 };

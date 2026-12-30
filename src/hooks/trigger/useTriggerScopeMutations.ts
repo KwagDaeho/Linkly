@@ -100,12 +100,11 @@ export const useTriggerScopeMutations = (scope: TriggerScope) => {
           );
         },
         updateActivator: updateButtonMappingActivator,
-        /** Device scope: key captured on the keyboard → new row (null) or row `entryId`. */
-        assignKeyTrigger: (entryId: string | null, keyName: string) => {
+        /** Device scope: input captured on the device → new row (null) or row `entryId`. */
+        assignDeviceTrigger: (entryId: string | null, activator: Activator) => {
           if (profile === null) {
             return;
           }
-          const activator: Activator = { type: "key", name: keyName };
           if (
             findScopedActivatorConflict(profile, scope, activator, {
               buttonMappingEntryId: entryId ?? undefined,

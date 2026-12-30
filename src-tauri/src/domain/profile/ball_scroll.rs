@@ -62,7 +62,7 @@ impl BallScrollSettings {
         self.hold_activator
             .iter()
             .chain(self.toggle_activator.iter())
-            .any(|a| matches!(a, Activator::Key { .. } | Activator::Mouse { .. }))
+            .any(|a| a.is_os_input())
     }
 
     pub fn speed(&self) -> f64 {

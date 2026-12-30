@@ -110,6 +110,7 @@ mod imp {
         ClientMessage, Config, DeviceId, PointerGrab, ServerMessage, Status, SOCKET_PATH,
     };
     use super::{install, HelperStatus};
+    use crate::domain::device_links::canonical;
 
     static START: Once = Once::new();
     static ENABLED: AtomicBool = AtomicBool::new(false);
@@ -120,6 +121,7 @@ mod imp {
     /// Raw reports of seized mice, oldest first (bounded: the worker may be busy).
     static REPORTS: LazyLock<(Mutex<VecDeque<(DeviceId, Vec<u8>)>>, parking_lot::Condvar)> =
         LazyLock::new(|| (Mutex::new(VecDeque::new()), parking_lot::Condvar::new()));
+    static LAST_POINTER: Mutex<Option<DeviceId>> = Mutex::new(None);
     const REPORT_BACKLOG: usize = 256;
     /// Wakes the connection loop so a changed config goes out at once.
     static WAKE: LazyLock<(Mutex<bool>, parking_lot::Condvar)> =
@@ -181,7 +183,18 @@ mod imp {
         }
     }
 
+    /// The seized mouse behind an event of the helper's virtual mouse: the only one, or
+    /// the one that reported last.
+    pub fn active_pointer() -> Option<String> {
+        let grabbed = LAST.lock().as_ref().map(|s| s.pointers_grabbed.clone())?;
+        match grabbed.as_slice() {
+            [only] => Some(only.key()),
+            _ => LAST_POINTER.lock().filter(|id| grabbed.contains(id)).map(|id| id.key()),
+        }
+    }
+
     fn push_report(device: DeviceId, data: Vec<u8>) {
+        *LAST_POINTER.lock() = Some(device);
         let (queue, ready) = &*REPORTS;
         let mut queue = queue.lock();
         if queue.len() >= REPORT_BACKLOG {
@@ -230,12 +243,18 @@ mod imp {
         let wanted = ROTATIONS.lock().clone();
         let mut keys: Vec<String> = wanted
             .iter()
-            .filter(|w| !status.pointers.contains(w))
-            .map(|w| w.device.key())
+            .filter(|w| {
+                // Another connection of the same device counts: only one is in use.
+                !status.pointers.iter().any(|applied| {
+                    let same = PointerGrab { device: w.device, ..*applied };
+                    same == **w && canonical(&applied.device.key()) == canonical(&w.device.key())
+                })
+            })
+            .map(|w| canonical(&w.device.key()))
             .collect();
         for applied in &status.pointers {
             if !wanted.iter().any(|w| w.device == applied.device) {
-                keys.push(applied.device.key());
+                keys.push(canonical(&applied.device.key()));
             }
         }
         keys.sort();

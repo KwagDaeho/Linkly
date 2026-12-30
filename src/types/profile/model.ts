@@ -27,7 +27,11 @@ export type Activator =
   | { type: "mouse"; button: MouseClickButton }
   | { type: "device"; button: ButtonId }
   /** A button with no normal event, learned from a device's raw HID report. */
-  | { type: "raw_button"; device: string; report: number; bit: number; name?: string };
+  | { type: "raw_button"; device: string; report: number; bit: number; name?: string }
+  /** A button that sends a whole keyboard shortcut at once (e.g. mouse Back = ⌘[). */
+  | { type: "shortcut"; modifiers: string[]; name: string }
+  /** One wheel notch, in the direction the page scrolls. */
+  | { type: "scroll"; direction: "up" | "down" | "left" | "right" };
 
 export type BallScrollSlot = "toggle" | "hold";
 

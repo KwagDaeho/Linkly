@@ -1,9 +1,9 @@
 //! Keyboard registry (IOHIDManager), per-device key remaps applied with `hidutil`,
 //! and per-device key capture for the remap editor.
 //!
-//! Capture reads raw HID values from the chosen keyboard only, so the captured key is
-//! the physical key on that device (before any `UserKeyMapping`) — no guessing which
-//! keyboard produced a CGEvent.
+//! Key capture reads raw HID values from the chosen device only, so the captured key is
+//! the physical one (before any `UserKeyMapping`). Mouse buttons, wheels and media keys of
+//! that device are captured by the event tap (`capture_input`).
 
 use serde::Serialize;
 
@@ -22,9 +22,7 @@ pub struct KeyboardInfo {
 #[serde(rename_all = "camelCase")]
 struct KeyCapture {
     device_key: String,
-    usage: u16,
-    /// Trigger name the event tap uses for this key (`Activator::Key`).
-    name: String,
+    activator: crate::domain::profile::Activator,
 }
 
 #[cfg(target_os = "macos")]
@@ -41,6 +39,9 @@ mod stub {
     }
     pub fn proxy_alias(_name: &str) -> Option<crate::domain::profile::Activator> {
         None
+    }
+    pub fn label_of(device_key: &str) -> String {
+        device_key.into()
     }
     pub fn is_proxy_key(_name: &str) -> bool {
         false
@@ -91,14 +92,15 @@ mod imp {
     use std::sync::mpsc::{self, RecvTimeoutError, Sender};
     use std::sync::{LazyLock, Once, OnceLock};
     use std::thread;
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     use parking_lot::Mutex;
 
     use super::{KeyCapture, KeyboardInfo, KEY_CAPTURE_EVENT};
+    use crate::domain::device_links::canonical;
     use crate::domain::hid_keys;
     use crate::domain::profile::key_remap::{self, DeviceKeyPlan, KeyResolver};
-    use crate::domain::profile::{ButtonMappingEntry, Profile};
+    use crate::domain::profile::{Activator, ButtonMappingEntry, Profile};
     use crate::platform::app_bus;
     use crate::platform::iohid::{self, IOHIDDeviceRef, IOHIDValueRef, IOReturn};
 
@@ -127,6 +129,13 @@ mod imp {
         LazyLock::new(|| Mutex::new(HashMap::new()));
     static HELD_BITS: AtomicU8 = AtomicU8::new(0);
     static CAPTURE_DEVICE: LazyLock<Mutex<Option<String>>> = LazyLock::new(|| Mutex::new(None));
+    /// Keys one report of the captured device brought down so far, and when.
+    static CAPTURE_KEYS: Mutex<Option<(Instant, Vec<u16>)>> = Mutex::new(None);
+    /// Keys of one report (a button that sends ⌘[) arrive within this; typed ones do not.
+    const ONE_REPORT: Duration = Duration::from_millis(5);
+    /// Device of the last key edge, for events that carry no sender (media keys).
+    static LAST_EDGE: Mutex<Option<(String, Instant)>> = Mutex::new(None);
+    const EDGE_FRESH: Duration = Duration::from_millis(500);
 
     pub fn start() {
         START.call_once(|| {
@@ -166,6 +175,14 @@ mod imp {
     /// Recompute per-keyboard remaps from the profile's device triggers.
     pub fn set_profile(profile: &Profile) {
         crate::platform::hid_helper::set_enabled(profile.enabled);
+        let mouse_rows = profile
+            .device_trigger_overrides
+            .values()
+            .flat_map(|bundle| bundle.button_mappings.iter().flatten())
+            .any(|row| matches!(row.activator, Some(Activator::Mouse { .. })));
+        if profile.enabled && (mouse_rows || !profile.custom_mappings.is_empty()) {
+            crate::platform::input_sources::ensure_started();
+        }
         let next = if profile.enabled {
             key_remap::plan(
                 profile,
@@ -204,14 +221,28 @@ mod imp {
     /// Physical key and keyboard label a proxy key relays (e.g. `F20` → `P`, "키보드 L").
     pub fn proxy_origin(name: &str) -> Option<(String, String)> {
         let (device_key, key) = PLAN.lock().origins.get(name).cloned()?;
-        let label = connected_keyboards()
+        Some((key, label_of(&device_key)))
+    }
+
+    /// Display name of a connected device.
+    pub fn label_of(device_key: &str) -> String {
+        connected_keyboards()
             .into_iter()
             .find(|k| k.device_key == device_key)
             .map(|k| {
                 crate::platform::input_sources::label_for(k.vendor_id, k.product_id, &k.product_name)
             })
-            .unwrap_or(device_key);
-        Some((key, label))
+            .unwrap_or_else(|| device_key.into())
+    }
+
+    /// Device that sent the key edge macOS is reporting right now.
+    pub fn last_edge_device() -> Option<String> {
+        let last = LAST_EDGE.lock();
+        last.as_ref().filter(|(_, at)| at.elapsed() < EDGE_FRESH).map(|(key, _)| key.clone())
+    }
+
+    fn note_edge(device_key: &str) {
+        *LAST_EDGE.lock() = Some((device_key.into(), Instant::now()));
     }
 
     pub fn connected_keyboards() -> Vec<KeyboardInfo> {
@@ -248,6 +279,7 @@ mod imp {
     /// Physical key edge reported by the HID helper (the keyboard is seized, so this
     /// process's own IOHID callbacks see nothing from it).
     pub fn on_helper_key(device_key: &str, page: u32, usage: u32, down: bool) {
+        note_edge(device_key);
         if page != KEYBOARD_PAGE || !(0x04..=0xE7).contains(&usage) {
             return;
         }
@@ -263,7 +295,71 @@ mod imp {
     /// (`None` = any keyboard). The result is emitted as `KEY_CAPTURE_EVENT`.
     pub fn set_capture(armed: bool, device_key: Option<String>) {
         *CAPTURE_DEVICE.lock() = device_key;
+        *CAPTURE_KEYS.lock() = None;
         CAPTURE_ARMED.store(armed, Ordering::SeqCst);
+        if armed {
+            crate::platform::capture::ensure_watch_tap();
+            crate::platform::input_sources::ensure_started();
+        }
+    }
+
+    pub fn capture_armed() -> bool {
+        CAPTURE_ARMED.load(Ordering::SeqCst)
+    }
+
+    /// A capture is open for this device.
+    pub fn capturing(device_key: &str) -> bool {
+        capture_armed() && CAPTURE_DEVICE.lock().as_deref().is_none_or(|want| want == canonical(device_key))
+    }
+
+    /// Finish the open capture with `activator`.
+    pub fn capture_input(device_key: String, activator: Activator) {
+        if CAPTURE_ARMED.swap(false, Ordering::SeqCst) {
+            let device_key = canonical(&device_key);
+            app_bus::emit(KEY_CAPTURE_EVENT, KeyCapture { device_key, activator });
+        }
+    }
+
+    /// The trigger for the keys of one report: a lone key, or a shortcut button.
+    fn activator_for(usages: &[u16]) -> Option<Activator> {
+        let name = |usage: u16| {
+            hid_keys::keycode_for_usage(usage).map(crate::platform::capture::activator_name_for_keycode)
+        };
+        let mut modifiers: Vec<u16> =
+            usages.iter().copied().filter(|u| (0xE0..=0xE7).contains(u)).collect();
+        let key = usages.iter().copied().find(|u| !(0xE0..=0xE7).contains(u));
+        match key {
+            Some(key) if !modifiers.is_empty() => {
+                modifiers.sort_unstable();
+                Some(Activator::Shortcut {
+                    modifiers: modifiers.into_iter().filter_map(name).collect(),
+                    name: name(key)?,
+                })
+            }
+            _ => Some(Activator::Key { name: name(*usages.first()?)? }),
+        }
+    }
+
+    fn capture_key(device_key: String, usage: u16) {
+        if hid_keys::keycode_for_usage(usage).is_none() {
+            return;
+        }
+        let mut keys = CAPTURE_KEYS.lock();
+        if let Some((since, usages)) = keys.as_mut() {
+            if since.elapsed() <= ONE_REPORT {
+                usages.push(usage);
+            }
+            return;
+        }
+        *keys = Some((Instant::now(), vec![usage]));
+        drop(keys);
+        thread::spawn(move || {
+            thread::sleep(ONE_REPORT * 2);
+            let keys = CAPTURE_KEYS.lock().take();
+            if let Some(activator) = keys.and_then(|(_, usages)| activator_for(&usages)) {
+                capture_input(device_key, activator);
+            }
+        });
     }
 
     /// Remaps live only while Linkly runs — drop them on quit.
@@ -381,6 +477,7 @@ mod imp {
         if built_in {
             BUILT_IN.lock().insert(device as usize);
         }
+        crate::domain::device_links::note(info.vendor_id, info.product_id, &info.product_name);
         KEYBOARDS.lock().insert(device as usize, info);
         if merge_needed() {
             crate::platform::capture::ensure_watch_tap();
@@ -577,6 +674,20 @@ mod imp {
         let Some(value) = iohid::read_value(value) else {
             return;
         };
+        // Media keys (consumer page, or Apple's own pages): events carry no sender.
+        if matches!(value.page, 0x0C | 0xFF | 0xFF01) {
+            if let Some(info) = KEYBOARDS.lock().get(&(value.device as usize)).cloned() {
+                note_edge(&info.device_key);
+                crate::platform::input_sources::note(
+                    crate::platform::input_sources::SourceKind::Key,
+                    crate::platform::input_sources::label_for(
+                        info.vendor_id,
+                        info.product_id,
+                        &info.product_name,
+                    ),
+                );
+            }
+        }
         if value.page != KEYBOARD_PAGE {
             return;
         }
@@ -588,6 +699,7 @@ mod imp {
         let Some(info) = KEYBOARDS.lock().get(&(device as usize)).cloned() else {
             return;
         };
+        note_edge(&info.device_key);
         handle_key(device as usize, info, usage, down);
     }
 
@@ -613,26 +725,24 @@ mod imp {
             announce_physical(&label, usage, effective, down);
         }
         note_modifier(slot, &device_key, usage, down);
-        if !down || !CAPTURE_ARMED.load(Ordering::SeqCst) {
-            return;
+        if down && capturing(&device_key) {
+            capture_key(device_key, usage as u16);
         }
-        if let Some(want) = CAPTURE_DEVICE.lock().as_ref() {
-            if *want != device_key {
-                return;
-            }
-        }
-        let Some(code) = hid_keys::keycode_for_usage(usage as u16) else {
-            return;
-        };
-        if CAPTURE_ARMED.swap(false, Ordering::SeqCst) {
-            app_bus::emit(
-                KEY_CAPTURE_EVENT,
-                KeyCapture {
-                    device_key,
-                    usage: usage as u16,
-                    name: crate::platform::capture::activator_name_for_keycode(code),
-                },
-            );
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn one_report_is_one_button() {
+            let back = Activator::Shortcut { modifiers: vec!["LeftMeta".into()], name: "[".into() };
+            assert_eq!(activator_for(&[0x2F, 0xE3]), Some(back));
+            let zoom = |usage| activator_for(&[usage, 0xE3]);
+            assert_ne!(zoom(0x56), zoom(0x57));
+            assert!(matches!(zoom(0x57), Some(Activator::Shortcut { name, .. }) if name == "keycode_69"));
+            assert_eq!(activator_for(&[0xE3]), Some(Activator::Key { name: "LeftMeta".into() }));
+            assert_eq!(activator_for(&[0x13]), Some(Activator::Key { name: "P".into() }));
         }
     }
 }

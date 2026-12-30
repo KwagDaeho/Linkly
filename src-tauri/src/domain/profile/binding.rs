@@ -26,6 +26,11 @@ pub struct ButtonBinding {
 }
 
 impl ButtonBinding {
+    /// Nothing but "Default": the input keeps its own meaning.
+    pub fn leaves_to_os(&self) -> bool {
+        matches!(self.click, Action::Default) && !self.long_press_enabled && !self.auto_click
+    }
+
     pub fn from_click(click: Action) -> Self {
         Self {
             click,

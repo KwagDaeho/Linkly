@@ -220,13 +220,15 @@ pub(crate) fn fire_due_key_repeats(
     repeats: &mut HashMap<ButtonId, ActionRepeat>,
     pointer: &crate::domain::profile::PointerSettings,
 ) {
-    fire_due_key_repeats_for(repeats, pointer, |id| *id);
+    fire_due_key_repeats_for(repeats, pointer, |id| *id, false);
 }
 
 pub(crate) fn fire_due_key_repeats_for<K, F>(
     repeats: &mut HashMap<K, ActionRepeat>,
     pointer: &crate::domain::profile::PointerSettings,
     inject_id: F,
+    // The press was taken from the OS, so a repeat of the same button is ours to click.
+    force_synth: bool,
 ) where
     K: Eq + Hash,
     F: Fn(&K) -> ButtonId,
@@ -236,7 +238,7 @@ pub(crate) fn fire_due_key_repeats_for<K, F>(
         if now < rep.next_at {
             continue;
         }
-        fire_action_pulse(inject_id(key), &rep.action, pointer);
+        fire_action_pulse_with(inject_id(key), &rep.action, pointer, force_synth);
         rep.next_at = now + KEY_REPEAT_RATE;
     }
 }
@@ -455,7 +457,7 @@ pub(crate) fn apply_binding_press<K>(
                 other => other.clone(),
             };
             link_event::announce(input, &pulse, inject_id, LinkPhase::Press);
-            fire_action_pulse(inject_id, &pulse, &profile.pointer);
+            fire_action_pulse_with(inject_id, &pulse, &profile.pointer, synth_native_if_suppressed);
             start_key_repeat_for(key_repeats, state_key, inject_id, &pulse);
         }
     } else if inject_id.is_hidden_from_macos() {

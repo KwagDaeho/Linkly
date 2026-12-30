@@ -10,7 +10,7 @@ import { useEditor } from "@/hooks/editor";
 import { useScopedTriggerApi } from "@/hooks/trigger/TriggerScopeContext";
 import { usePrefs, useProfileCtx } from "@/hooks";
 import { Button, Muted, Panel } from "@/components/ui";
-import type { DeviceInfoSummary } from "@/types";
+import type { Activator, DeviceInfoSummary } from "@/types";
 import { ButtonMappingRow } from "./ButtonMappingRow";
 import { DeviceInfoModal } from "./DeviceInfoModal";
 import { DeviceTriggerCapture } from "./DeviceTriggerCapture";
@@ -41,10 +41,10 @@ export const ButtonMappingPanel = (props: ButtonMappingPanelProps) => {
   const entries = scopedButtonMappingsOf(profile, scope);
   const isDevice = scope.kind === "device";
 
-  const assignDeviceTrigger = (keyName: string) => {
+  const assignDeviceTrigger = (activator: Activator) => {
     const entryId = capture?.entryId ?? null;
     setCapture(null);
-    buttonMappings.assignKeyTrigger(entryId, keyName);
+    buttonMappings.assignDeviceTrigger(entryId, activator);
   };
 
   return (

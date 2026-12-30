@@ -5,6 +5,7 @@ pub mod hid_keys;
 pub mod button_mapping;
 pub mod custom_mapping;
 pub mod device;
+pub mod device_links;
 pub mod gesture;
 pub mod profile;
 pub mod remap;

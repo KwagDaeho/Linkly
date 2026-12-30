@@ -3,6 +3,10 @@ mod combo;
 #[cfg(target_os = "macos")]
 mod keycodes;
 #[cfg(target_os = "macos")]
+mod device_input;
+#[cfg(target_os = "macos")]
+mod shortcut;
+#[cfg(target_os = "macos")]
 mod tap;
 #[cfg(target_os = "macos")]
 mod viewer;

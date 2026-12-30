@@ -81,11 +81,13 @@ pub fn sync_from_profile(
 
 pub fn uses_os_watch() -> bool {
     ENTRIES.lock().iter().any(|entry| {
-        matches!(
-            entry.activator,
-            Some(Activator::Key { .. } | Activator::Mouse { .. })
-        )
+        entry.activator.as_ref().is_some_and(Activator::is_os_input)
     })
+}
+
+/// Some device has a row the event tap must match by sender.
+pub fn has_device_rows() -> bool {
+    ENTRIES.lock().iter().any(|e| matches!(e.activator, Some(Activator::OnDevice { .. })))
 }
 
 pub fn entry_by_id(id: &str) -> Option<ButtonMappingEntry> {
@@ -96,7 +98,11 @@ pub fn hid_button_for_activator(activator: &Activator) -> Option<ButtonId> {
     match activator {
         Activator::Device { button } => Some(*button),
         Activator::Mouse { button } => hid_button_for_mouse(button),
-        Activator::Key { .. } | Activator::RawButton { .. } => None,
+        Activator::OnDevice { input, .. } => hid_button_for_activator(input),
+        Activator::Key { .. }
+        | Activator::RawButton { .. }
+        | Activator::Shortcut { .. }
+        | Activator::Scroll { .. } => None,
     }
 }
 

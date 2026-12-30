@@ -174,6 +174,9 @@ fn activator_summary(activator: &Activator) -> String {
         },
         Activator::Device { button } => (*button).id_str().to_string(),
         Activator::RawButton { bit, .. } => format!("raw {bit}"),
+        Activator::Scroll { direction } => format!("scroll {direction:?}").to_lowercase(),
+        Activator::OnDevice { input, .. } => activator_summary(input),
+        Activator::Shortcut { modifiers, name } => format!("key {}+{name}", modifiers.join("+")),
     }
 }
 
